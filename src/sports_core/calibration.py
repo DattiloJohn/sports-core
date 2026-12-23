@@ -138,7 +138,7 @@ def calibration_table(
             [0, 1] into equal widths, the usual reliability-diagram axis.
 
     Raises:
-        ValueError: If a model's probabilities do not align with ``outcomes``.
+        ValueError: If a model's probabilities do not align with ``outcomes``, or one is missing.
     """
     actual = np.asarray(outcomes, dtype=np.float64).ravel()
     rows: list[CalibrationBin] = []
@@ -148,6 +148,9 @@ def calibration_table(
             raise ValueError(
                 f"{name!r}: {len(probabilities)} probabilities vs {len(actual)} labels"
             )
+        missing = int(np.isnan(probabilities).sum())
+        if missing:
+            raise ValueError(f"{name!r}: {missing} probabilities are missing")
         edges = _bin_edges(probabilities, n_bins, strategy)
         rows.extend(_model_bins(name, probabilities, actual, edges))
     return pd.DataFrame([row.model_dump() for row in rows])

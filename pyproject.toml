@@ -1,20 +1,17 @@
 [build-system]
-requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 name = "sports-core"
-version = "0.1.0"
+version = "0.1.1"
 description = "Code shared by the BaseballModel, NBA and NFL projects"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["duckdb>=1.5", "numpy>=2.2", "pandas>=2.2", "pydantic>=2.13", "scikit-learn>=1.6"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-sports_core = ["py.typed"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/sports_core"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

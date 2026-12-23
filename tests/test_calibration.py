@@ -36,6 +36,10 @@ class TestReliability(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "1 probabilities vs 2 labels"):
             cal.calibration_table([0, 1], {"m": [0.5]})
 
+    def test_a_missing_probability_is_refused(self) -> None:
+        with self.assertRaisesRegex(ValueError, "1 probabilities are missing"):
+            cal.calibration_summary([0, 1], {"m": [0.5, np.nan]})
+
     def test_honest_chances_have_slope_one_and_intercept_zero(self) -> None:
         line = cal.calibration_slope_intercept(OUTCOMES, CHANCES)
         self.assertAlmostEqual(line.slope, 1.0, delta=0.05)

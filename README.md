@@ -18,6 +18,8 @@ Nothing here is about one sport. Anything that is stays in that sport's project.
 ## Use it in a project
 
 ```python
+import os
+
 from sports_core.downloads import RetryPolicy, with_retries
 from sports_core.settings import get_logger, read_runtime_settings
 
@@ -27,7 +29,8 @@ settings = read_runtime_settings(os.environ, prefix="NBA")  # reads NBA_N_JOBS, 
 ## Install, and after every change
 
 The projects use an installed copy, not this folder, so a half-finished edit cannot break their
-scheduled jobs. **After a change here, raise `version` in `pyproject.toml`, run the checks, and install again:**
+scheduled jobs. Use the full paths below: plain `python3` can be a different Python on this Mac, and the
+jobs would keep the old copy. **After a change here, raise `version` in `pyproject.toml`, run the checks, and install again:**
 
 ```bash
 /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 -m pip install --no-deps ~/sports-core
@@ -42,7 +45,7 @@ NBA's notebooks use their own Python, which needs the same install:
 ## Checks
 
 ```bash
-python3 -m pytest -q && python3 -m mypy && python3 -m ruff check . && python3 -m ruff format --check .
+cd ~/sports-core && PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/python3 && $PY -m pytest -q && $PY -m mypy && $PY -m ruff check . && $PY -m ruff format --check .
 ```
 
 ## Before adding something
