@@ -21,6 +21,8 @@ started from the project's folder.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import importlib
 import logging
 import os
@@ -42,6 +44,8 @@ PROJECTS: Final[tuple[str, ...]] = ("BaseballModel", "NBA", "NFL")
 PROJECTS_FOLDER_VARIABLE: Final[str] = "SPORTS_PROJECTS_FOLDER"
 """Where the project folders are, when that is not the home folder."""
 SEARCHES_MODULE: Final[str] = "src.modeling.searches"
+UNFINISHED: Final[str] = "unfinished "
+"""Starts the note beside a search whose save has not finished."""
 
 logger = logging.getLogger(__name__)
 
@@ -108,15 +112,55 @@ def list_tried(models: Mapping[str, ModelSpec]) -> str:
     return specs_fingerprint(models, salt=repr(fixed))
 
 
+def checksum(path: Path) -> str | None:
+    """Identifies exactly what a file holds; None when there is no file."""
+    if not path.exists():
+        return None
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
 def recorded_list(path: Path) -> str | None:
     """Which list the search saved at ``path`` tried; None when that was not written down.
 
-    A note older than its search does not count: something else saved a newer search there.
+    A note older than its search does not count: something else saved a newer search there. A note
+    about a save that stopped (see :func:`keep`) starts with ``UNFINISHED`` and names its file's
+    checksum, so it counts for that file only.
     """
     note = list_note(path)
-    if not note.exists() or note.stat().st_mtime < path.stat().st_mtime:
+    if not (path.exists() and note.exists()):
         return None
-    return note.read_text()
+    text = note.read_text()
+    if text.startswith(UNFINISHED):
+        text, _, written = text.rpartition(" ")
+        return text if written == checksum(path) else None
+    return text if path.stat().st_mtime <= note.stat().st_mtime else None
+
+
+def keep[Data, Result: SearchResult](
+    job: SearchJob[Data, Result], data: Data, result: Result, tried: str
+) -> None:
+    """Save a search and note the list it tried.
+
+    A project may save its search first and its winner after that, in the warehouse, which fails
+    when a notebook has the warehouse open. The note then says so, and the next run finishes the
+    save instead of searching again.
+    """
+    path = job.path(data)
+    before = checksum(path)
+    try:
+        job.save(data, result)
+    except BaseException:  # stopping the command (Ctrl-C) counts too
+        with contextlib.suppress(Exception):  # whatever stopped the save must still stop the run
+            if checksum(path) != before and job.saved(data) is not None:
+                list_note(path).write_text(f"{UNFINISHED}{tried} {checksum(path)}")
+            if recorded_list(path) == UNFINISHED + tried:
+                logger.warning(
+                    "A finished search is saved, but not its winner. "
+                    "Run the same command again, without --again, to finish."
+                )
+        raise
+    list_note(path).write_text(tried)
 
 
 def run_job[Data, Result: SearchResult](
@@ -131,17 +175,19 @@ def run_job[Data, Result: SearchResult](
     if check:
         result = job.search(data, quick_models(models))
         return f"check run, nothing saved\n{job.report(data, result)}"
-    path = job.path(data)
+    path, tried = job.path(data), list_tried(models)
     found = None if again else job.saved(data)
     recorded = recorded_list(path) if found is not None else None
-    if found is not None and recorded in (None, list_tried(models)):
+    if found is not None and recorded == UNFINISHED + tried:
+        keep(job, data, found, tried)
+        return f"finished saving {path}, searched earlier\n{job.report(data, found)}"
+    if found is not None and recorded in (None, tried):
         note = f"already saved as {path} (--again runs it once more)"
         if recorded is None:
             note += "\nit has no record of which models and settings were tried; --again makes sure"
         return f"{note}\n{job.report(data, found)}"
     result = job.search(data, models)
-    job.save(data, result)
-    list_note(path).write_text(list_tried(models))
+    keep(job, data, result, tried)
     return f"saved {path}\n{job.report(data, result)}"
 
 

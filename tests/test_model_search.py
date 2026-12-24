@@ -22,6 +22,7 @@ from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from sports_core import model_lists, model_search
 from sports_core.model_lists import ModelSpec
 from sports_core.model_search import FloatArray, MeanTypes, SearchSettings
+from sports_core.settings import read_runtime_settings
 
 SETTINGS = SearchSettings(seed=7, n_jobs=1)
 LISTS = {
@@ -492,3 +493,33 @@ class TestMeanSearch:
         assert isinstance(wild.model, model_search.ShrunkMean)
         exact = FixedNumber(float(splits.y_sel.mean()))
         assert model_search.shrink_mean(exact, 50.0, splits, kind).model is exact
+
+
+@pytest.mark.parametrize("n_jobs", [1, 4, -1])
+def test_the_search_accepts_what_the_projects_settings_accept(n_jobs: int) -> None:
+    allowed = read_runtime_settings({"NBA_N_JOBS": str(n_jobs)}, "NBA").n_jobs
+    assert SearchSettings(seed=1, n_jobs=allowed).n_jobs == n_jobs
+
+
+@pytest.mark.parametrize("n_jobs", [0, -2])
+def test_a_senseless_number_of_processors_is_refused(n_jobs: int) -> None:
+    with pytest.raises(ValueError, match="all cores"):
+        SearchSettings(seed=1, n_jobs=n_jobs)
+
+
+def test_a_search_on_every_processor_gives_the_same_result() -> None:
+    features = pd.DataFrame({"skill": np.linspace(-1, 1, 60)})
+    actual = pd.Series(np.arange(60) % 7)
+    spec = ModelSpec(
+        estimator=Ridge(), parameter_space={"alpha": [0.1, 1.0, 10.0]}, search_iterations=2
+    )
+    found = [
+        model_search.make_search(
+            spec, TimeSeriesSplit(n_splits=5), model_search.MEAN_SCORING,
+            SearchSettings(seed=7, n_jobs=n_jobs),
+        ).fit(features, actual)
+        for n_jobs in (1, -1)
+    ]  # fmt: skip
+    scores = [search.cv_results_["mean_test_score"].tolist() for search in found]
+    assert found[0].best_params_ == found[1].best_params_ and scores[0] == scores[1]
+    assert [search.n_jobs for search in found] == [1, -1]

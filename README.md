@@ -53,6 +53,8 @@ cd ~/sports-core && /Library/Frameworks/Python.framework/Versions/3.12/bin/pytho
   data (for NBA's player props, the earlier one for that market). If the games and the list of models
   have not changed, the saved one is shown instead of running again. NFL's takes minutes, so it
   always runs, and only this command uses its file.
+- If a search is saved but its winner is not, for example because a notebook has the warehouse open, the output says
+  so. Run the same command again without `--again`: it stores the winner and does not repeat the search.
 - A search saved some other way has no record of its list. The output says so, and `--again` makes sure.
 - The output names the winner. The winner is picked on games set aside for choosing, so it is not
   always the model with the lowest test error in the table.

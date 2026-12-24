@@ -10,9 +10,9 @@ from __future__ import annotations
 import logging
 import sys
 from collections.abc import Mapping
-from typing import Final
+from typing import Annotated, Final
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, field_validator
 
 DEFAULT_N_JOBS: Final[int] = 4
 
@@ -21,20 +21,23 @@ class SettingsError(ValueError):
     """Raised when an environment variable holds a value the pipeline cannot use."""
 
 
+def _positive_or_all_cores(value: int) -> int:
+    if value == -1 or value >= 1:
+        return value
+    raise ValueError("n_jobs must be -1 (all cores) or a positive integer")
+
+
+JobCount = Annotated[int, AfterValidator(_positive_or_all_cores)]
+"""How many processors to use: a positive number, or -1 for all of them."""
+
+
 class RuntimeSettings(BaseModel):
     """Resource limits applied to model training and DuckDB."""
 
     model_config = ConfigDict(strict=True, frozen=True, extra="forbid")
 
-    n_jobs: int = DEFAULT_N_JOBS
+    n_jobs: JobCount = DEFAULT_N_JOBS
     duckdb_threads: int | None = None
-
-    @field_validator("n_jobs")
-    @classmethod
-    def _n_jobs_is_positive_or_all_cores(cls, value: int) -> int:
-        if value == -1 or value >= 1:
-            return value
-        raise ValueError("n_jobs must be -1 (all cores) or a positive integer")
 
     @field_validator("duckdb_threads")
     @classmethod

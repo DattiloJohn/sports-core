@@ -28,7 +28,7 @@ from typing import Any, ClassVar, Final, NamedTuple, Protocol, Self, TypeAlias, 
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike, NDArray
-from pydantic import BaseModel, ConfigDict, PositiveInt
+from pydantic import BaseModel, ConfigDict
 from scipy.optimize import minimize, minimize_scalar
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.calibration import CalibratedClassifierCV
@@ -38,7 +38,7 @@ from sklearn.model_selection import GridSearchCV, ParameterGrid, RandomizedSearc
 from tqdm import tqdm
 
 from sports_core.model_lists import ModelSpec
-from sports_core.settings import get_logger
+from sports_core.settings import JobCount, get_logger
 
 logger = get_logger(__name__)
 
@@ -70,7 +70,7 @@ class SearchSettings(BaseModel):
     model_config = ConfigDict(strict=True, frozen=True, extra="forbid")
 
     seed: int
-    n_jobs: PositiveInt
+    n_jobs: JobCount
 
 
 # ---------------------------------------------------------------------------

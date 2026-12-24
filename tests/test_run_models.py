@@ -61,6 +61,8 @@ class Job(run_models.SearchJob[str, Found]):
         self.alphas: list[object] = [1.0, 2.0, 3.0]
         self.searched: list[dict[str, int | None]] = []
         self.kept = 0
+        self.stops: str | None = None
+        self.stopped_by: BaseException = OSError("the warehouse is open elsewhere")
 
     def models(self) -> dict[str, ModelSpec]:
         return {
@@ -85,9 +87,13 @@ class Job(run_models.SearchJob[str, Found]):
         return Found(self.searched[-1])
 
     def save(self, data: str, result: Found) -> None:
-        self.kept += 1
+        if self.stops == "before the file":
+            raise OSError("disk is full")
         self.already = True
-        self.path(data).write_text("search")
+        self.path(data).write_text(f"search {len(self.searched)}")
+        if self.stops == "after the file":
+            raise self.stopped_by
+        self.kept += 1
 
     def scores(self, data: str, result: Found) -> pd.DataFrame:
         return pd.DataFrame({"model": list(result.tries)})
@@ -104,6 +110,107 @@ def test_a_full_run_is_saved_with_the_list_it_tried(tmp_path: Path) -> None:
     job.alphas = [5.0]  # a changed list is a new search
     assert "already saved" not in run_models.run_job(job, check=False, again=False)
     assert job.kept == 2
+
+
+@pytest.mark.parametrize("stopped_by", [OSError("open elsewhere"), KeyboardInterrupt()])
+def test_a_save_that_stopped_is_finished_without_searching_again(
+    tmp_path: Path, stopped_by: BaseException, caplog: pytest.LogCaptureFixture
+) -> None:
+    job = Job(tmp_path)
+    job.stops, job.stopped_by = "after the file", stopped_by
+    for _ in range(2):  # it can stop more than once
+        caplog.clear()
+        with pytest.raises(type(stopped_by)):
+            run_models.run_job(job, check=False, again=False)
+        assert "without --again, to finish" in caplog.text
+    job.stops = None
+    assert "finished saving" in run_models.run_job(job, check=False, again=False)
+    assert "already saved" in run_models.run_job(job, check=False, again=False)
+    assert len(job.searched) == job.kept == 1
+
+
+@pytest.mark.parametrize("stops", ["before the file", "after the file"])
+def test_a_stopped_save_never_passes_for_another_list(
+    tmp_path: Path, stops: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    job = Job(tmp_path)
+    run_models.run_job(job, check=False, again=False)  # an earlier search is there
+    job.alphas, job.stops = [5.0], stops
+    with pytest.raises(OSError):
+        run_models.run_job(job, check=False, again=False)
+    assert ("to finish" in caplog.text) == (stops == "after the file")
+    if stops == "after the file":
+        job.alphas = [6.0]  # the list changed before the save was finished
+    job.stops = None
+    assert run_models.run_job(job, check=False, again=False).startswith("saved ")
+    assert len(job.searched) == 3 and job.kept == 2
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, SystemExit])
+def test_a_stop_still_stops_when_it_cannot_be_noted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stop: type[BaseException]
+) -> None:
+    def unreadable(_: str) -> None:
+        raise PermissionError
+
+    job = Job(tmp_path)
+    job.stops, job.stopped_by = "after the file", stop()
+    monkeypatch.setattr(job, "saved", unreadable)
+    with pytest.raises(stop):
+        run_models.run_job(job, check=False, again=True)
+
+
+def test_a_file_that_cannot_be_loaded_is_not_noted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    job = Job(tmp_path)
+    job.stops = "after the file"
+    monkeypatch.setattr(job, "saved", lambda _: None)
+    with pytest.raises(OSError):
+        run_models.run_job(job, check=False, again=False)
+    assert not run_models.list_note(job.path("")).exists() and "to finish" not in caplog.text
+
+
+def test_a_search_saved_over_an_unfinished_one_is_not_taken_for_it(tmp_path: Path) -> None:
+    job = Job(tmp_path)
+    job.stops = "after the file"
+    with pytest.raises(OSError):
+        run_models.run_job(job, check=False, again=False)
+    job.stops = None
+    job.path("").write_text("a notebook's search of another list")
+    shown = run_models.run_job(job, check=False, again=False)
+    assert "already saved" in shown and "no record of which models" in shown
+    assert job.kept == 0 and len(job.searched) == 1
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, SystemExit])
+def test_finishing_can_be_stopped_before_it_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stop: type[BaseException]
+) -> None:
+    job = Job(tmp_path)
+    job.stops = "after the file"
+    with pytest.raises(OSError):
+        run_models.run_job(job, check=False, again=False)
+
+    def stopped(*_: object) -> None:
+        raise stop
+
+    with monkeypatch.context() as patch, pytest.raises(stop):
+        patch.setattr(job, "save", stopped)
+        run_models.run_job(job, check=False, again=False)
+    job.stops = None
+    assert "finished saving" in run_models.run_job(job, check=False, again=False)
+    assert len(job.searched) == job.kept == 1
+
+
+def test_again_repeats_a_search_whose_save_stopped(tmp_path: Path) -> None:
+    job = Job(tmp_path)
+    job.stops = "after the file"
+    with pytest.raises(OSError):
+        run_models.run_job(job, check=False, again=False)
+    job.stops = None
+    assert run_models.run_job(job, check=False, again=True).startswith("saved ")
+    assert len(job.searched) == 2
 
 
 @pytest.mark.parametrize("already", [False, True])
@@ -143,6 +250,9 @@ def test_a_note_older_than_the_search_does_not_count(tmp_path: Path) -> None:
     run_models.run_job(job, check=False, again=False)
     saved, note = job.path(""), run_models.list_note(job.path(""))
     assert run_models.recorded_list(saved) == run_models.list_tried(job.models())
+    os.utime(saved, (9, 9))
+    os.utime(note, (9, 9))  # written in the same instant
+    assert run_models.recorded_list(saved) is not None
     os.utime(note, (1, 1))  # the project's own command has saved a newer search since
     assert run_models.recorded_list(saved) is None
     assert "no record of which models" in run_models.run_job(job, check=False, again=False)
