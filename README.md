@@ -12,6 +12,9 @@ had its own copy, so a fix in one did not reach the others.
 | `settings.py` | Reads a project's settings (how much of the computer to use) and prints its progress messages. |
 | `calibration.py` | Checks whether a "60% chance" really happens about 60% of the time, and whether one model really beats another. |
 | `run_records.py` | Writes down which code and data produced a result, so it can be repeated. |
+| `model_lists.py` | The lists of models to try, and the settings to try for each: one list for wins, one for total runs, one for winning margins, one for player and pitcher counts. |
+| `model_search.py` | The search itself: tries every setting, corrects the predictions, blends the best boosters and picks a winner on games it has not learned from. |
+| `run_models.py` | **The command that runs every project's searches** (see below). |
 
 Nothing here is about one sport. Anything that is stays in that sport's project.
 
@@ -25,6 +28,41 @@ from sports_core.settings import get_logger, read_runtime_settings
 
 settings = read_runtime_settings(os.environ, prefix="NBA")  # reads NBA_N_JOBS, NBA_DUCKDB_THREADS
 ```
+
+## Run every model with every setting
+
+```bash
+cd ~/sports-core && /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 -m sports_core.run_models --list
+```
+
+`--list` shows every search and how many fits it takes, without running anything. In place of
+`--list`, use:
+
+| Write | To |
+|---|---|
+| `all` | run everything, one search after another |
+| `BaseballModel`, `NBA` or `NFL` | run one project |
+| `BaseballModel:totals` | run one search |
+| `all --check` | try 2 settings per model to see that it works; nothing is saved |
+| `NBA:win --again` | run a search again although it is already saved |
+
+- **It is slow.** One NBA player-prop search has taken about 5 hours, and there are four, so `all`
+  takes a day or more. Start with one search.
+- A finished search is saved where the project looks for it, in place of an earlier one for the same
+  data (for NBA's player props, the earlier one for that market). If the games and the list of models
+  have not changed, the saved one is shown instead of running again. NFL's takes minutes, so it
+  always runs, and only this command uses its file.
+- A search saved some other way has no record of its list. The output says so, and `--again` makes sure.
+- The output names the winner. The winner is picked on games set aside for choosing, so it is not
+  always the model with the lowest test error in the table.
+- Ctrl-C stops everything. If one search fails, the rest still run, and the end of the output says which project failed.
+- A search compares models. It does not change which model a project uses for its predictions.
+- Not included: NFL's `wide_search`, which chose its adopted model, and the fixed models that are
+  not searched (the Elo-based models, the two-part strikeout model). They keep their own commands.
+
+To add a search, add it to `SEARCHES` in that project's `src/modeling/searches.py`. To change what
+is tried in every project that shares a list, edit `model_lists.py`. After an
+edit to a list, this command runs the searches saved with that list again.
 
 ## Install, and after every change
 
@@ -50,6 +88,7 @@ cd ~/sports-core && PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/py
 
 ## Before adding something
 
-- At least two projects need it, and their versions give the same results.
+- At least two projects need it, and their versions give the same results. The lists of models for
+  baseball totals and margins are here too, so that all the lists are in one place.
 - The warehouses decide whether a table is out of date from the files that built it, and they do
   not watch this package. Do not move code here that decides what goes into a table.
