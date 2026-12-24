@@ -33,6 +33,12 @@ GAP: Final[re.Pattern[str]] = re.compile(r"__([A-Z_]+)__")
 """A gap in the page, written as a name in capitals between double underscores."""
 OWN_HTML: Final[tuple[str, ...]] = ("first_tabs", "more_tabs", "last_tabs", "more_panels")
 """The HTML files a dashboard may add; each fills the gap of the same name."""
+STABILITY_FONTS: Final[str] = (
+    "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500"
+    "&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+)
+CHART_LIBRARY: Final[str] = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
+"""What the "Stat stability" page loads from the web: it is a page of its own, inside a frame."""
 
 
 class PageLook(BaseModel):
@@ -110,3 +116,31 @@ def own_html(own_folder: Path | None, name: str) -> str:
     """The dashboard's own HTML file called ``name``, or nothing when it has none."""
     path = own_folder / "html" / f"{name}.html" if own_folder else None
     return path.read_text(encoding="utf-8") if path and path.is_file() else ""
+
+
+def stability_page(title: str, settings: str, data: object) -> str:
+    """The finished "Stat stability" page, which a dashboard shows inside its tab of that name.
+
+    Args:
+        title: The page's name in the browser.
+        settings: The project's ``stat_stability_settings.js``: what differs between sports, as ``SPORT``.
+        data: The computed numbers, as the project's stability builder saves them.
+    """
+    layout, look, script = (
+        (PAGE_FOLDER / "stability" / name).read_text(encoding="utf-8")
+        for name in ("1_layout.html", "2_look.css", "3_page.js")
+    )
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)}</title>
+<link rel="stylesheet" href="{STABILITY_FONTS}">
+<style>
+{look}</style>
+{layout}<script src="{CHART_LIBRARY}"></script>
+<script>
+const DATA = {script_safe_json(data)};
+{settings}{script}</script>
+</html>
+"""

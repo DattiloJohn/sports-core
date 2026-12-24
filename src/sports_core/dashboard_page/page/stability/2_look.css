@@ -1,0 +1,108 @@
+/* The look of the “Stat stability” page. Inside a dashboard, the tab replaces these colors and fonts with the
+   dashboard's own (scripts/33_stability_tab.js). */
+:root {
+  --surface: #fcfcfb; --ink: #14140f; --ink-2: #52514e; --muted: #6f6d67; --rule: #dddcd4; --grid: #ecebe5; --wash: #efeee8;
+  --accent: #2a78d6; --ref: #c8322f;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #15855c; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  scrollbar-color: var(--rule) transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #1a1a19; --ink: #f4f3ee; --ink-2: #c3c2b7; --muted: #a3a199; --rule: #383835; --grid: #2a2a28; --wash: #242422;
+    --accent: #3987e5; --ref: #e66767;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #2f9e2f; --s7: #9085e9;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--surface); color: var(--ink); font: calc(14px * var(--text-scale, 1))/1.5 var(--body); }
+.page { max-width: 1240px; margin: 0 auto; padding: 16px 0; display: flex; flex-direction: column; gap: 14px; }
+h2, h3, p, ol { margin: 0; }
+h2 { font: 700 calc(22px * var(--text-scale, 1))/1.25 var(--display); }
+h3 { font: 600 calc(16px * var(--text-scale, 1))/1.3 var(--display); }
+.sub { color: var(--ink-2); }
+.hint, footer { color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); }
+.top, .heading { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; align-items: flex-end; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > label, .field > span.lab { color: var(--ink-2); font-size: calc(12px * var(--text-scale, 1)); }
+.hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+select, button, input { font: inherit; color: var(--ink); }
+input { accent-color: var(--accent); }
+select, input[type="number"] { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; max-width: 100%; }
+input[type="number"] { width: 90px; }
+input[type="range"] { width: 190px; max-width: 100%; }
+.range { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.seg button, .plotbtn { border: 1px solid var(--rule); border-radius: 6px; background: var(--wash); color: var(--ink-2); padding: 6px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+
+/* the two stats */
+.versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.side { align-self: stretch; }
+.page .side.first { border-top: 5px solid var(--s1); }
+.page .side.second { border-top: 5px solid var(--s3); }
+.side select { width: 100%; max-width: calc(340px * var(--text-scale, 1)); font-weight: 600; font-size: calc(16px * var(--text-scale, 1)); }
+.big { margin-top: 6px; }
+.big b { font: 700 calc(42px * var(--text-scale, 1))/1.15 var(--display); }
+.first .big b { color: var(--s1); } .second .big b { color: color-mix(in srgb, var(--s3) 82%, var(--ink)); }
+.vs { display: grid; place-items: center; width: calc(44px * var(--text-scale, 1)); height: calc(44px * var(--text-scale, 1)); border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); font-weight: 600; }
+.page .verdict { background: var(--wash); font: 600 calc(18px * var(--text-scale, 1))/1.4 var(--display); }
+.verdict b { color: var(--accent); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(440px * var(--text-scale, 1))), 1fr)); gap: 14px; }
+
+/* the chart */
+.onchart { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.onchart .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); border-radius: 99px; padding: 3px 10px; font-size: calc(12.5px * var(--text-scale, 1)); }
+.onchart .chip button { border: 0; background: none; padding: 0 2px; cursor: pointer; }
+.onchart select { font-size: calc(12.5px * var(--text-scale, 1)); padding: 3px 8px; }
+.key { width: 14px; height: 4px; border-radius: 2px; display: inline-block; flex: none; }
+.plot { position: relative; height: calc(360px * var(--text-scale, 1)); }
+.tip, #defn { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-size: calc(12px * var(--text-scale, 1)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); pointer-events: none; }
+.tip { position: absolute; z-index: 3; min-width: 150px; }
+.tip div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tip span { display: inline-flex; align-items: center; gap: 6px; }
+#defn { position: fixed; z-index: 10; max-width: 300px; white-space: pre-line; }
+
+/* row by row: number, bar, what is compared, bar, number */
+.duel { display: grid; grid-template-columns: calc(52px * var(--text-scale, 1)) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) calc(52px * var(--text-scale, 1)); gap: 10px; align-items: center; min-height: calc(40px * var(--text-scale, 1)); border-top: 1px solid var(--grid); }
+.duel .what { text-align: center; font-size: calc(13px * var(--text-scale, 1)); }
+.duel .figure { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.duel .figure:first-child { text-align: right; }
+.duel .figure.wins { color: var(--ink); font-weight: 700; }
+.duel .bar { height: calc(14px * var(--text-scale, 1)); display: flex; }
+.duel .bar i { border-radius: 4px; }
+.duel .bar.left { justify-content: flex-end; }
+.duel .bar.left i { background: var(--s1); } .duel .bar.right i { background: var(--s3); }
+.duel.apart .figure.wins { font-weight: 400; }   /* counted differently: not a contest */
+.duel.season { background: var(--wash); border-radius: 6px; }
+.duel.season .what { font-weight: 600; }
+.within { display: block; font-size: calc(11px * var(--text-scale, 1)); font-weight: 400; color: var(--muted); }
+.best { margin-top: 10px; border-top: 1px solid var(--rule); padding-top: 8px; font-size: calc(13px * var(--text-scale, 1)); }
+.best ol { padding-left: 22px; }
+
+/* every stat */
+.tablewrap { overflow: auto; max-height: calc(520px * var(--text-scale, 1)); margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: calc(13px * var(--text-scale, 1)); }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { position: sticky; top: 0; z-index: 1; background: var(--wash); }
+th button { background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td .plotbtn { padding: 1px 8px; margin-right: 4px; font-size: calc(12px * var(--text-scale, 1)); }
+.page td .plotbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+tr.on td:first-child { font-weight: 700; }
+summary { cursor: pointer; font-weight: 600; }
+#reading p { margin-top: 8px; max-width: 90ch; color: var(--ink-2); }
+@media (max-width: 620px) {
+  .versus { grid-template-columns: minmax(0, 1fr); }
+  .vs { justify-self: center; }
+  .duel { grid-template-columns: calc(44px * var(--text-scale, 1)) minmax(0, 1fr) minmax(0, 1fr) calc(44px * var(--text-scale, 1)); gap: 2px 6px; padding: 5px 0; }
+  .duel .what { grid-column: 1 / -1; order: -1; }   /* the words above the bars */
+  .plot { height: calc(300px * var(--text-scale, 1)); }
+}

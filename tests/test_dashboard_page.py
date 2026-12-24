@@ -17,6 +17,7 @@ from sports_core.dashboard_page import (
     fill,
     page_template,
     script_safe_json,
+    stability_page,
 )
 
 LOOK = PageLook(short_name="shop", title='Tom & "Ann" <Shop>', theme="parchment", text_size=110)
@@ -204,3 +205,127 @@ def test_links_buttons_and_sql_numbers_are_readable_in_every_theme() -> None:
     for surface, wash, accent, on_accent, *sql in themes:
         assert min(contrast(color, wash) for color in sql) >= 4.5
         assert min(contrast(accent, other) for other in (surface, wash, on_accent)) >= 4.5
+
+
+def run_node(script: str) -> object:
+    """What the script prints, run by node and read as JSON."""
+    run = subprocess.run(
+        [str(NODE), "--input-type=module", "-"],
+        input=script, capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return json.loads(run.stdout)
+
+
+def test_the_stability_page_holds_the_data_the_settings_and_its_own_parts() -> None:
+    page = stability_page("A & B", 'const SPORT = { name: "Chess" };\n', {"n": "</script>"})
+    assert "<title>A &amp; B</title>" in page
+    assert 'const DATA = {"n":"\\u003c/script>"};\nconst SPORT = { name: "Chess" };\n' in page
+    assert page.count("</script>") == 2  # the chart library's and the page's own
+    script, layout = page.split("<script>")[1], page.split("<script>")[0]
+    for name in set(re.findall(r'\$\("([\w-]+)"\)', script)):
+        assert f'id="{name}"' in layout, name
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_the_stability_verdict_claims_only_what_the_numbers_show() -> None:
+    source = (PAGE_FOLDER / "stability" / "3_page.js").read_text(encoding="utf-8")
+    start = source.index("/** How well a correlation of this size")
+    parts = source[start : source.index("function showVerdict(")]
+    script = f"""const count = String;
+{parts}
+const range = (ci_low, ci_high) => ({{ ci_low, ci_high }});
+const base = {{ names: ["A", "B"], unitNames: ["hands", "hands"], points: [10, 150], farthest: [600, 600],
+  seasons: [range(0.8, 0.9), range(0.4, 0.5)], target: null }};
+const say = changes => verdict({{ ...base, ...changes }});
+console.log(JSON.stringify([say({{}}), say({{ target: "wins" }}),
+  say({{ points: [100, 110], seasons: [range(0.4, 0.6), range(0.5, 0.7)] }}),
+  say({{ points: [null, 20], seasons: [null, range(0.4, 0.6)] }}), say({{ points: [null, null] }}),
+  say({{ unitNames: ["hands", "days"] }}),
+  say({{ seasons: [range(0.1, 0.2), range(-0.7, -0.5)], target: "wins" }}),
+  say({{ seasons: [range(0.1, 0.2), range(-0.7, -0.5)] }}),
+  say({{ seasons: [range(-0.1, 0.2), range(-0.2, 0.1)] }}),
+  say({{ seasons: [range(0.1, 0.4), range(-0.2, 0.3)], target: "wins" }})]));"""
+    faster = "A settles about 15 times faster than B."
+    assert run_node(script) == [
+        f"{faster} A is more likely to repeat the next season.",
+        f"{faster} A is the better guide to next season's wins.",
+        "A and B settle at about the same speed. "
+        "There is no clear difference in how well they repeat the next season.",
+        "B reaches half signal after 20 hands; A does not within 600 hands. "
+        "There are too few pairs of seasons to compare the two on next season.",
+        "Neither A nor B reaches half signal in the samples we have. "
+        "A is more likely to repeat the next season.",
+        "A reaches half signal after 10 hands, and B after 150 days. "
+        "A is more likely to repeat the next season.",
+        # a strong opposite match is a good guide to another stat, but it is not repeating
+        f"{faster} B is the better guide to next season's wins.",
+        f"{faster} A is more likely to repeat the next season.",
+        f"{faster} Neither clearly repeats the next season.",
+        f"{faster} Only A shows a clear link to next season's wins.",
+    ]
+
+
+def test_the_leaderboard_makes_every_control_it_uses() -> None:
+    source = (PAGE_FOLDER / "scripts" / "28b_leaderboard.js").read_text(encoding="utf-8")
+    made = set(re.findall(r'id="(lb-[\w-]+)"', source))
+    assert set(re.findall(r'\$\("(lb-[\w-]+)"\)', source)) <= made
+    assert {"lb-kind", "lb-sort", "lb-season", "lb-limit", "lb-qualified", "lb-groups"} <= made
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_the_leaderboard_draws_the_answer_asked_for_last_and_marks_each_value() -> None:
+    """Run on a stand-in page: each element only remembers what is written to it."""
+    scripts = PAGE_FOLDER / "scripts"
+    board = (scripts / "28b_leaderboard.js").read_text(encoding="utf-8")
+    colors = (
+        (scripts / "28a_side_by_side.js")
+        .read_text(encoding="utf-8")
+        .split("/** The percentile bar")[0]
+    )
+    script = f"""const esc = String, CSS = {{ escape: String }}, document = {{}};
+const cached = (key, load) => load();
+const box = {{ left: 0, right: 0 }};
+const element = () => ({{ innerHTML: "", textContent: "", dataset: {{}}, on: {{}}, focus() {{}}, contains: () => false,
+  addEventListener(type, act) {{ this.on[type] = act; }}, getBoundingClientRect: () => box,
+  querySelector(what) {{ return what === "details" ? null : (this.inside ??= element()); }} }});
+const page = {{}}, $ = id => (page[id] ??= element());
+{colors}
+{board}
+const row = (line, stat, value, percentile, more = {{}}) => ({{ line, place: line, total: 1500, level: 1,
+  season: 2024, id: line, name: "P" + line, stat, value, percentile, qualified: true, ...more }});
+const answers = {{ 2024: [row(1, "wins", 9, 90), row(1, "losses", 1, 80),
+    row(2, "wins", 7, 20, {{ qualified: false }})],
+  2023: [row(1, "wins", 5, 50)] }};
+const waits = {{ 2024: 0, 2023: 30 }};
+const snapshotRows = async sql => {{
+  const season = /season (\\d+)/.exec(sql)[1];
+  await new Promise(done => setTimeout(done, waits[season]));
+  return sql.includes("GROUP BY stat") ? [{{ stat: "wins", n: 2 }}, {{ stat: "losses", n: 1 }}] : answers[season];
+}};
+leaderboard({{ kinds: [["a", "All"]], everyone: () => false, noun: (kind, many) => many ? "players" : "player",
+  stats: async () => [{{ stat: "wins", label: "Wins", section: "Record", direction: "higher" }},
+    {{ stat: "losses", label: "Losses", section: "Record", direction: "lower" }}],
+  seasons: async () => [2024, 2023], cells: ({{ season }}) => `season ${{season}}`, facts: () => [],
+  link: row => row.name, write: row => row.value }});
+const pause = () => new Promise(done => setTimeout(done, 90));
+const choose = (id, value) => $("lb-controls").on.change({{ target: {{ id, value }} }});
+await pause();
+const first = [$("lb-body").innerHTML, $("lb-status").textContent];
+choose("lb-season", "2023"); choose("lb-season", "2024");   // the slow answer comes last and is not drawn
+await pause();
+const last = $("lb-body").innerHTML;
+choose("lb-season", "1990");   // no such season: the latest
+await pause();
+console.log(JSON.stringify({{ first, stale: last !== first[0], unknown: $("lb-body").innerHTML === first[0] }}));"""
+    found = run_node(script)
+    assert isinstance(found, dict)
+    table, status = found["first"]
+    assert not found["stale"]
+    assert found["unknown"]
+    assert table.count('aria-sort="descending"') == 1
+    assert 'aria-sort="descending"><button type="button" data-stat="wins"' in table
+    good, poor = re.findall(r'<td class="num cell[^>]*>\d+ <small>\d+</small>', table)
+    assert "--pc-high) 80%" in good and good.endswith("9 <small>90</small>")
+    assert "cell faded" in poor and "--pc-low) 60%" in poor
+    assert "Show 500 more" in table
+    assert status.startswith("Wins, highest first · first 2 of 1,500 players with a value")

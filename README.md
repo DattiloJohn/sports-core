@@ -83,6 +83,15 @@ first lines say in plain words what each is for:
 | `html/` | the words, boxes and buttons |
 | `styles/` | the colors, sizes and spacing |
 | `scripts/` | what the page does; the numbers give the order in which the files are read |
+| `stability/` | the Stat stability page: two statistics side by side, how soon each can be trusted and how well it predicts any statistic of the next season |
+
+**Leaderboard.** `28b_leaderboard.js` draws one table, a row per player and a column per statistic, colored by percentile.
+A dashboard that wants it adds the tab and calls `leaderboard()` with a `source` saying where its cards are; the top of the
+file lists what a source holds.
+
+**Stat stability.** `stability_page(title, settings, data)` makes the finished page from the project's numbers and its
+`stat_stability_settings.js` (the kinds of player, the units and the two statistics shown first). The dashboard shows it
+in its Stat stability tab.
 
 The Explorer tab has three parts. On the left, a strip with the kinds of chart; beside it, the charts of the open kind and
 the controls; on the right, the chart, with Summary, Rows, Chart board, Join tables and SQL in one box under it. A chart

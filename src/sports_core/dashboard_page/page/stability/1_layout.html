@@ -1,0 +1,53 @@
+<!-- The “Stat stability” page: two statistics side by side. It is a page of its own, shown inside a frame
+     by the dashboard's “Stat stability” tab. The numbers come from 3_page.js. -->
+<div class="page">
+  <header class="top">
+    <div><h2>Two stats, side by side</h2>
+      <p class="sub">How soon each one can be trusted, and how well it predicts what comes next. The longer bar is the stronger number.</p></div>
+    <div class="controls">
+      <div class="field"><span class="lab" id="lab-entity">Players</span><div class="seg" id="seg-entity" role="group" aria-labelledby="lab-entity"></div></div>
+      <div class="field"><label for="sel-unit">Show stats counted in</label><select id="sel-unit"></select></div>
+      <button type="button" class="plotbtn" id="btn-more" aria-expanded="false" aria-controls="more">▸ More choices</button>
+    </div>
+  </header>
+
+  <div class="panel controls" id="more" hidden>
+    <div class="field"><span class="lab" id="lab-method">Way of measuring reliability</span>
+      <div class="seg" id="seg-method" role="group" aria-labelledby="lab-method"><button type="button" data-v="alpha">Cronbach's alpha</button><button type="button" data-v="split_half">Split-half</button></div></div>
+    <div class="field"><label for="rng-x">Sample size shown on the chart, up to</label>
+      <div class="range"><input type="range" id="rng-x"><input type="number" id="num-x" min="1" step="1" aria-label="Largest sample size shown, typed"><span class="hint" id="rng-x-val"></span></div></div>
+  </div>
+
+  <div class="versus">
+    <div class="panel side first"><label class="hidden-label" for="sel-first">First stat</label><select id="sel-first"></select><p class="big" id="big-first"></p><p class="hint" id="defn-first"></p></div>
+    <span class="vs" aria-hidden="true">vs</span>
+    <div class="panel side second"><label class="hidden-label" for="sel-second">Second stat</label><select id="sel-second"></select><p class="big" id="big-second"></p><p class="hint" id="defn-second"></p></div>
+  </div>
+  <p class="panel verdict" id="verdict" role="status"></p>
+
+  <div class="pair">
+    <section class="panel" aria-labelledby="h-rel">
+      <h3 id="h-rel">Reliability by sample size</h3>
+      <div class="onchart" id="onchart"></div>
+      <div class="plot"><canvas id="c-rel" aria-label="Reliability of the chosen stats by sample size" role="img"></canvas><div class="tip" id="tip-rel" hidden></div></div>
+      <p class="hint" id="rel-note"></p>
+    </section>
+    <section class="panel" aria-labelledby="h-rows">
+      <div class="heading"><h3 id="h-rows">Row by row</h3>
+        <div class="field"><label for="sel-target">Predict next season's</label><select id="sel-target"></select></div></div>
+      <div id="rows"></div>
+      <p class="hint" id="rows-note"></p>
+      <div class="best"><b id="best-title"></b><ol id="best"></ol></div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="h-table">
+    <div class="heading"><h3 id="h-table">Every stat</h3>
+      <div class="seg" id="seg-table" role="group" aria-labelledby="h-table"><button type="button" data-v="next">Predicting what comes next</button><button type="button" data-v="points">When it can be trusted</button></div></div>
+    <p class="hint" id="table-note"></p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Every stat"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  </section>
+
+  <details class="panel"><summary>How to read this</summary><div id="reading"></div></details>
+  <footer id="foot"></footer>
+</div>
