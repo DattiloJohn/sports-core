@@ -5,6 +5,9 @@ from __future__ import annotations
 import http.client
 import json
 import multiprocessing
+import signal
+import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -76,6 +79,7 @@ class TestServer(unittest.TestCase):
         self.assertEqual(body, CONTENT[10:20])
         self.assertEqual(headers["Content-Range"], f"bytes 10-19/{len(CONTENT)}")
         self.assertEqual(headers["Content-Length"], "10")
+        self.assertEqual(headers["Last-Modified"], self.request("GET")[1]["Last-Modified"])
 
     def test_the_footer_can_be_read_from_the_end(self) -> None:
         status, _, body = self.request("GET", {"Range": "bytes=-8"})
@@ -287,6 +291,80 @@ class TestSeveralServers(unittest.TestCase):
             self.assertEqual(
                 serve.read_state(Path(folder))["values"], {"saved-queries": ["saved-queries"]}
             )
+
+
+START = """
+import signal, sys
+from pathlib import Path
+from sports_core.dashboard_server import serve_folder
+signal.signal(signal.SIGINT, signal.default_int_handler)  # a background job ignores it
+here = Path(sys.argv.pop(1))
+def usual():
+    if (here / "broken").exists():
+        raise SystemExit("the settings were read")
+    return here / "usual"
+sys.exit(serve_folder(here / "shown", usual, {"mine"}))
+"""
+
+
+class TestStartingIt(unittest.TestCase):
+    """Starts the real command, as a dashboard's serve.py does."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.here = Path(temporary.name)
+        (self.here / "shown").mkdir()
+        (self.here / "shown" / "page.html").write_text("the page")
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            self.port = free.getsockname()[1]
+
+    def start(self, *options: str) -> subprocess.Popen[str]:
+        package = str(Path(serve.__file__).parents[1])
+        process = subprocess.Popen(
+            [sys.executable, "-u", "-c", START, str(self.here), *options],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            env={"PYTHONPATH": package},
+        )
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+        return process
+
+    def ask(self, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(connection.close)
+        connection.request(method, path, body=body)
+        response = connection.getresponse()
+        return response.status, response.read()
+
+    def first_lines(self, process: subprocess.Popen[str]) -> str:
+        assert process.stdout is not None
+        return "".join(str(process.stdout.readline()) for _ in range(2))
+
+    def test_it_shows_the_folder_keeps_the_lists_and_stops_with_control_c(self) -> None:
+        process = self.start("--port", str(self.port))
+        shown = self.first_lines(process)
+        self.assertIn(f"at http://127.0.0.1:{self.port}/", shown)  # this computer only
+        self.assertIn(str(self.here / "usual"), shown)
+        with socket.create_connection(("127.0.0.1", self.port)):  # a slow visitor holds up nobody
+            self.assertEqual(self.ask("GET", "/page.html"), (200, b"the page"))
+        self.assertEqual(self.ask("PUT", "/__state__/mine", b"[1]")[0], 200)
+        self.assertEqual(self.ask("PUT", "/__state__/saved-queries", b"[1]")[0], 404)
+        self.assertTrue((self.here / "usual" / serve.STATE_FILE).exists())
+        process.send_signal(signal.SIGINT)
+        self.assertEqual(process.wait(timeout=10), 0)
+
+    def test_the_settings_are_read_only_when_they_are_needed(self) -> None:
+        (self.here / "broken").touch()
+        self.assertEqual(self.start("--help").wait(timeout=10), 0)
+        self.assertEqual(self.start("--port", str(self.port)).wait(timeout=10), 1)
+        other = self.here / "other"
+        self.first_lines(self.start("--port", str(self.port), "--state-dir", str(other)))
+        self.assertEqual(self.ask("PUT", "/__state__/mine", b"[1]")[0], 200)
+        self.assertTrue((other / serve.STATE_FILE).exists())
 
 
 if __name__ == "__main__":

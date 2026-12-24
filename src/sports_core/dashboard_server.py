@@ -35,7 +35,7 @@ import re
 import tempfile
 import threading
 import uuid
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from datetime import UTC, datetime
 from email.utils import formatdate
 from functools import partial
@@ -328,27 +328,34 @@ class DashboardHandler(SimpleHTTPRequestHandler):
 
 def serve_folder(
     folder: Path,
-    state_dir: Path,
+    usual_state_dir: Callable[[], Path],
     state_names: Collection[str] = SAVED_LISTS,
     argv: Sequence[str] | None = None,
 ) -> int:
-    """Serve a project's dashboards until interrupted; the command line may move port and lists."""
+    """Serve a project's dashboards until interrupted.
+
+    Args:
+        folder: The folder to show.
+        usual_state_dir: Finds the saved lists' folder; asked only without ``--state-dir``, so a
+            mistake in the project's settings stops nothing that does not need them.
+        state_names: The lists that may be saved.
+        argv: The command line, when it is not the one this program was started with.
+    """
     parser = argparse.ArgumentParser(description="Serve the dashboards on this computer")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--bind", default="127.0.0.1")
-    parser.add_argument(
-        "--state-dir", type=Path, default=state_dir, help="where the saved lists live"
-    )
+    parser.add_argument("--state-dir", type=Path, help="where the saved lists live")
     arguments = parser.parse_args(argv)
+    state_dir = arguments.state_dir or usual_state_dir()
     handler = partial(
         DashboardHandler,
         directory=str(folder),
-        state_dir=arguments.state_dir,
+        state_dir=state_dir,
         state_names=state_names,
     )
     with ThreadingHTTPServer((arguments.bind, arguments.port), handler) as server:
         print(f"Serving {folder} at http://{arguments.bind}:{arguments.port}/")
-        print(f"Saved queries and charts: {arguments.state_dir / STATE_FILE}")
+        print(f"Saved queries and charts: {state_dir / STATE_FILE}")
         with contextlib.suppress(KeyboardInterrupt):
             server.serve_forever()
     return 0
