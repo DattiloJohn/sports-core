@@ -16,6 +16,7 @@ had its own copy, so a fix in one did not reach the others.
 | `model_search.py` | The search itself: tries every setting, corrects the predictions, blends the best boosters and picks a winner on games it has not learned from. |
 | `agreed_models.py` | Notices when a list of models, a setting or a seed was changed by accident, and says what changed. |
 | `run_models.py` | **The command that runs every project's searches** (see below). |
+| `dashboard_server.py` | Shows a dashboard in the browser on this computer, and keeps the queries and charts saved on it. |
 | `dashboard_page/` | The page every dashboard shares: the Explorer, the Data tab, the charts, the themes and the settings box (see below). |
 
 Nothing here is about one sport. Anything that is stays in that sport's project.
