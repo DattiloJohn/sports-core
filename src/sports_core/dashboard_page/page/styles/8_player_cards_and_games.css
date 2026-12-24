@@ -56,6 +56,14 @@
 /* One-panel views: two columns where there is room, one where there is not. */
 .pc-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(calc(380px * var(--text-scale)), 100%), 1fr)); gap: 12px 32px; align-items: start; }
 .pc-columns > div { min-width: 0; }
+/* Two side by side: they stay beside each other down to narrower widths than one card's two columns. */
+.pc-title { font: 600 calc(15px * var(--text-scale)) var(--display); overflow-wrap: anywhere; }
+.pc.versus .pc-columns { grid-template-columns: repeat(auto-fit, minmax(min(calc(300px * var(--text-scale)), 100%), 1fr)); gap: 12px 24px; }
+.pc.versus .pc-row, .pc.versus .pc-scale { grid-template-columns: min(calc(128px * var(--text-scale)), 48%) minmax(0, 1fr) calc(40px * var(--text-scale)); gap: 6px; }
+.pc.versus .pc-label { font-size: calc(12px * var(--text-scale)); }
+.pc.versus .pc-scale { font-size: calc(9px * min(var(--text-scale), 1.1)); letter-spacing: 0; }
+.pc.versus .pc-scale .marks { margin-inline: min(0px, calc((100% - 130px) / 2)); }   /* a short track's words reach past both ends equally */
+.pc.versus .pc-scale .marks span { gap: 2px; }
 /* On a narrow screen with enlarged text only the ends of the scale keep their words. */
 @media (max-width: 520px) { :root[data-text] .pc-scale .marks span:nth-child(2) { font-size: 0; } }
 @media (max-width: 520px) { .pc-scale { font-size: calc(9.5px * min(var(--text-scale), 1.1)); letter-spacing: 0; } .pc-scale .marks span { gap: 2px; } }

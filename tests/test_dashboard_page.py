@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -115,6 +116,34 @@ def test_a_rule_for_narrow_screens_adjusts_something_the_shared_styles_define() 
     classes = [set(re.findall(r"\.([a-z][\w-]+)", text)) for text in (inside, outside)]
     assert classes[0]
     assert classes[0] - classes[1] == set()
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_two_side_by_side_rank_against_everyone_and_say_what_is_not_held() -> None:
+    parts = (PAGE_FOLDER / "scripts" / "28a_side_by_side.js").read_text(encoding="utf-8")
+    script = f"""const finite = Number.isFinite, esc = String, fmt = String;
+{parts.split("// ---------------------------------------------------------------- the Compare tab")[0]}
+const everyone = [{{ a: 1, b: 5 }}, {{ a: 2, b: 5 }}, {{ a: 3, b: null }}, {{ a: 4, b: 9 }}];
+const statistics = [{{ key: "a", label: "wins" }}, {{ key: "b", label: "losses", lower: true }}];
+const card = twoSideBySide(everyone, [["One", everyone[0]], ["Three", everyone[2]]], statistics);
+console.log(JSON.stringify([...card.matchAll(/aria-label="([^"]+)"/g)].map(found => found[1])));"""
+    run = subprocess.run(
+        [str(NODE), "--input-type=module", "-"],
+        input=script, capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    assert json.loads(run.stdout) == [
+        "wins · One: 1 · 13th percentile",
+        "losses · One: 5 · 67th percentile (lower is better)",
+        "wins · Three: 3 · 63rd percentile",
+        "losses · Three: not held",
+    ]
+
+
+def test_ember_puts_the_dates_and_the_counts_under_the_title_in_boxes() -> None:
+    styles = (PAGE_FOLDER / "styles" / "3_theme_details.css").read_text(encoding="utf-8")
+    for facts in (".facts .times > span", ".facts > span:not(.times)"):
+        rule = styles.split(f':root[data-theme="ember"] {facts} {{')[1].split("}")[0]
+        assert "border-radius: 999px" in rule
 
 
 def test_links_buttons_and_sql_numbers_are_readable_in_every_theme() -> None:

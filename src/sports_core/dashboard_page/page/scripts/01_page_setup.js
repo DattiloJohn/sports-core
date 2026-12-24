@@ -45,6 +45,10 @@ const SETTINGS = {
   table_notes: {},          // { "gold.games": "one row per game" }
   query_notes: null,        // the same with more detail, for writing the query; null uses table_notes
   ai_tables_for: () => [],  // the tables a question is likely to need
+  // the Compare tab (28a_side_by_side.js): each names a table with one row per player or team and season
+  show_compare: false,
+  compare_players: null,    // { table, name, id, season, statistics: [], lower_is_better: [] }: the first four are a table and its columns
+  compare_teams: null,
   // for tabs of a dashboard's own
   sql_boxes: ["query"],     // the text boxes that hold SQL
   shared_lists: {},         // more lists serve.py keeps (23_saved_queries.js)
