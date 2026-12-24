@@ -1,0 +1,12 @@
+{
+  "include": ["^src/sports_core/(model_lists|model_search)[.]py$"],
+  "rules": [
+    "This is the model search shared by the BaseballModel, NBA and NFL projects. Its rows are games in time order. Training rows are cut by position, never shuffled: fit (first 60%), calibration (next 20%), selection (last 20%).",
+    "Hyper-parameters are searched on the fit slice only, with TimeSeriesSplit. KFold, shuffling or any random split of the games in that search is a leak.",
+    "Calibrators, straight-line corrections and the blend weights of the number models are fitted on the calibration slice. The selection slice chooses between corrections, sets the shrinkage and the win blend's weights, and picks the winner. This reuse of the selection slice is by design, not a leak.",
+    "Test rows and test labels (x_test, y_test) only score finished models. Using them to fit, correct, weight, shrink or choose a model is a leak, including picking the winner by test error.",
+    "Scalers, imputers and encoders belong inside a model's Pipeline, so that each fold fits them on its own training games. Fitting one on all rows beforehand is a leak.",
+    "The neural networks' early_stopping=True holds out some of the games they are already training on; that is by design, not a leak. Early stopping on the calibration, selection or test rows is a leak.",
+    "Changing a model's settings, search space, search budget, seed, logging or documentation is not a leak by itself."
+  ]
+}
