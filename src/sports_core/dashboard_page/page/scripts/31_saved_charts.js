@@ -98,6 +98,7 @@ function makeCard(entry) {
   return card;
 }
 function renderBoard() {
+  if ($("board-card").hidden) return;   // a hidden chart has no width to draw to: the board is drawn when it is opened
   for (const card of board.cards.values()) { card.removed = true; card.token++; disposeSurface(card.surf); card.figure.remove(); }   // a draw still in flight finds its card removed
   board.cards.clear();
   const shown = localCharts().filter(e => e.shown && TABLES.has(e.spec.table) && CHARTS[e.spec.chart]).sort((a, b) => a.name.localeCompare(b.name));

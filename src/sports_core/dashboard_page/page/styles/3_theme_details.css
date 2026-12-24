@@ -28,9 +28,8 @@
 :root[data-theme^="parchment"] .tabs svg {
   display: inline-block; width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-/* paper has square-ish corners; the rail is a flat sidebar parted by rules, not a stack of boxes */
+/* paper has square-ish corners */
 :root[data-theme^="parchment"] .card { border-radius: 4px; }
-:root[data-theme^="parchment"] .rail .card { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 4px 6px 16px; }
 /* field edges at 3:1, and a darker number color on the editor's ground */
 :root[data-theme^="parchment"] :is(input[type="search"], input[type="text"], input[type="number"], input[type="date"], select, textarea, .picker) { border-color: var(--field-edge); }
 :root[data-theme="parchment"] .cm-editor { --sql-number: #4f3fb8; }
@@ -79,6 +78,7 @@
   display: inline-block; width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
 :root[data-theme="ember"] :is(button.primary, button.ghost, .segments button) { border-radius: 999px; }
+:root[data-theme="ember"] :is(.segments.gallery, .chart-groups) button { border-radius: 14px; }
 :root[data-theme="ember"] button.ghost { padding-inline: 12px; }
 :root[data-theme="ember"] :is(input[type="search"], input[type="text"], input[type="number"], input[type="date"], select, textarea, .picker) { border-radius: 10px; }
 :root[data-theme="ember"] :is(.st-block, .compare, .ask, .sql-editor, pre.sql) { border-radius: 12px; }

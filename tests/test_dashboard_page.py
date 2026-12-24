@@ -53,7 +53,7 @@ def test_a_dashboards_own_files_take_their_place_among_the_shared_ones(tmp_path:
     own_file(tmp_path, "scripts/30a_games.js", "/* own script */\n")
     own_file(tmp_path, "scripts/.notes.js", "/* hidden */\n")
     own_file(tmp_path, "styles/9_games.css", "/* own style */\n")
-    for name in ("more_tabs", "last_tabs", "more_on_explorer", "more_panels"):
+    for name in ("first_tabs", "more_tabs", "last_tabs", "more_panels"):
         own_file(tmp_path, f"html/{name}.html", f"<!-- own {name} -->\n")
     page = page_template(LOOK, tmp_path)
     before, after = (
@@ -62,9 +62,16 @@ def test_a_dashboards_own_files_take_their_place_among_the_shared_ones(tmp_path:
     )
     assert page.index(before) < page.index("/* own script */") < page.index(after)
     assert page.index("/* own style */") < page.index("</style>")
-    places = [page.index(f"<!-- own {name} -->") for name in ("more_tabs", "last_tabs")]
-    assert places[0] < page.index('id="tab-stability"') < places[1]
-    assert "own more_on_explorer" in page
+    tabs = [
+        'id="tab-explorer"',
+        "own first_tabs",
+        'id="tab-data"',
+        "own more_tabs",
+        'id="tab-stability"',
+        "own last_tabs",
+    ]
+    places = [page.index(tab) for tab in tabs]
+    assert places == sorted(places)
     assert "own more_panels" in page
     assert "hidden" not in page.split("own script")[1].splitlines()[0]
     assert "/* hidden */" not in page
@@ -94,6 +101,37 @@ def test_the_scripts_are_valid_javascript() -> None:
             input=script, capture_output=True, text=True, check=False,
         )  # fmt: skip
         assert checked.returncode == 0, checked.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_every_chart_and_kind_of_chart_has_its_own_picture() -> None:
+    names = ("05_chart_menu.js", "05a_chart_icons.js")
+    menu, icons = ((PAGE_FOLDER / "scripts" / name).read_text(encoding="utf-8") for name in names)
+    script = f"""const AGGREGATIONS = {{}};
+{menu}{icons}
+const kinds = Object.values(CHARTS).map(chart => chart.group || "Basic");
+const answers = [Object.keys(CHARTS), Object.keys(CHART_ICONS), kinds, Object.keys(CHART_GROUPS)];
+console.log(JSON.stringify([...answers, Object.values(CHART_ICONS)]));"""
+    run = subprocess.run(
+        [str(NODE), "--input-type=module", "-"], input=script, capture_output=True, text=True, check=True
+    )  # fmt: skip
+    charts, pictured, kinds, pictured_kinds, pictures = json.loads(run.stdout)
+    assert sorted(charts) == sorted(pictured)
+    assert set(kinds) == set(pictured_kinds)
+    assert len(set(pictures)) == len(pictures)
+
+
+def test_every_tab_under_the_chart_opens_a_panel() -> None:
+    page = page_template(LOOK)
+    opened = re.findall(
+        r'id="under-[a-z]+" aria-controls="([a-z]+-card)" aria-selected="(\w+)"', page
+    )
+    assert [name for name, chosen in opened if chosen == "true"] == ["summary-card"]
+    assert len(opened) == 5
+    for name, chosen in opened:
+        panel = re.search(rf'<div id="{name}" role="tabpanel"[^>]*>', page)
+        assert panel is not None
+        assert (" hidden" in panel[0]) == (chosen == "false")
 
 
 @pytest.mark.parametrize(

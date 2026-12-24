@@ -22,11 +22,20 @@ function renderTableMeta() {
     (m.dropped?.length ? ` · not exported: ${m.dropped.join(", ")}` : "");
 }
 
+const groupOf = chart => chart.group || "Basic";
+let openGroup = "", openedFor = "";   // the kind of chart whose buttons are shown, and the chart that opened it
+/** The kinds of chart in the strip, and the buttons of the open kind. A new chart opens its own kind. */
 function renderChartTypes() {
-  const button = ([k, c]) => `<button type="button" data-chart="${k}" aria-pressed="${k === state.chart}">${c.label}</button>`;
-  const entries = Object.entries(CHARTS), groups = [...new Set(entries.map(([, c]) => c.group).filter(Boolean))];
-  $("chart-types").innerHTML = entries.filter(([, c]) => !c.group).map(button).join("") +
-    groups.map(g => `<div class="chart-group">${g}</div>${entries.filter(([, c]) => c.group === g).map(button).join("")}`).join("");
+  if (openedFor !== state.chart) { openedFor = state.chart; openGroup = groupOf(CHARTS[state.chart]); }
+  const groups = [...new Set(Object.values(CHARTS).map(groupOf))];
+  $("chart-groups").innerHTML = groups.map(g => {
+    const [label, path] = CHART_GROUPS[g] || [g];
+    const inUse = g === groupOf(CHARTS[state.chart]) ? ' class="in-use"' : "";
+    return `<button type="button"${inUse} data-chart-group="${esc(g)}" aria-pressed="${g === openGroup}" title="${esc(g)}">${icon(path)}${esc(label)}</button>`;
+  }).join("");
+  $("chart-group-name").textContent = openGroup === "Basic" ? "Basic charts" : openGroup;
+  $("chart-types").innerHTML = Object.entries(CHARTS).filter(([, c]) => groupOf(c) === openGroup)
+    .map(([k, c]) => `<button type="button" data-chart="${k}" aria-pressed="${k === state.chart}">${icon(CHART_ICONS[k])}${c.label}</button>`).join("");
 }
 
 function renderFields() {

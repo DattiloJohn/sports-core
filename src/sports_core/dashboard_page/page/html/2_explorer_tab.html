@@ -1,36 +1,34 @@
-<!-- The Explorer tab: controls on the left, the chart and its summary on the right. The scripts fill it in. -->
+<!-- The Explorer tab: the kinds of chart and the controls on the left, the chart and its numbers on the right. The scripts fill it in. -->
 <div id="explorer-panel" role="tabpanel" aria-labelledby="tab-explorer">
 <main class="layout">
-  <aside class="rail" aria-label="Chart settings">
-    <div class="card group">
-      <div class="eyebrow">Table</div>
-      <input type="search" id="table-search" placeholder="Search tables" aria-label="Search tables">
-      <select id="table" aria-label="Table"></select>
-      <div class="table-meta" id="table-meta"></div>
-      <select id="presets" aria-label="Start from a preset" hidden></select>
-    </div>
-    <div class="card group">
-      <div class="eyebrow">Chart</div>
-      <div class="segments" id="chart-types" role="group" aria-label="Chart type"></div>
-      <div class="group" id="fields"></div>
-      <details class="group opt-details" id="options-card" hidden><summary>Chart options</summary><div class="group" id="options-body"></div></details>
-    </div>
-    <div class="card group">
-      <div class="row" style="justify-content: space-between;">
-        <div class="eyebrow">Filters</div>
-        <button type="button" class="link" id="add-filter">Add filter</button>
+  <aside class="card rail" aria-label="Chart settings">
+    <div class="chart-groups" id="chart-groups" role="group" aria-label="Kinds of chart"></div>
+    <div class="rail-controls">
+      <div class="group">
+        <div class="eyebrow" id="chart-group-name"></div>
+        <div class="segments gallery" id="chart-types" role="group" aria-labelledby="chart-group-name"></div>
       </div>
-      <div class="group" id="filters"></div>
-      <div class="table-meta" id="filter-note">No filters: every row is used.</div>
+      <div class="group">
+        <div class="eyebrow">Table</div>
+        <input type="search" id="table-search" placeholder="Search tables" aria-label="Search tables">
+        <select id="table" aria-label="Table"></select>
+        <div class="table-meta" id="table-meta"></div>
+        <select id="presets" aria-label="Start from a preset" hidden></select>
+      </div>
+      <div class="group" id="fields"></div>
+      <div class="group">
+        <div class="row" style="justify-content: space-between;">
+          <div class="eyebrow">Filters</div>
+          <button type="button" class="link" id="add-filter">Add filter</button>
+        </div>
+        <div class="group" id="filters"></div>
+        <div class="table-meta" id="filter-note">No filters: every row is used.</div>
+      </div>
+      <details class="group opt-details" id="options-card" hidden><summary>Chart options</summary><div class="group" id="options-body"></div></details>
     </div>
   </aside>
 
   <section class="stage">
-__MORE_ON_EXPLORER__    <details class="card" id="model-card">
-      <summary>Join tables and add calculated columns</summary>
-      <div id="model-body" class="group"></div>
-      <div class="table-meta" id="model-status" role="status"></div>
-    </details>
     <div class="card" id="chart-card">
       <div class="chart-head">
         <h2 id="chart-title">Loading</h2>
@@ -56,28 +54,42 @@ __MORE_ON_EXPLORER__    <details class="card" id="model-card">
         <span class="table-meta" id="tools-note" role="status"></span>
       </div>
     </div>
-    <details class="card" id="board-card" open>
-      <summary>Chart board</summary>
-      <p class="table-meta">Save the chart on show, put several on the board, and drag across one to filter the others that read the same table.</p>
-      <div class="row board-bar">
-        <input type="text" id="board-name" placeholder="Name this chart" aria-label="Chart name" autocomplete="off">
-        <button type="button" class="ghost" id="board-save">Save this chart</button>
-        <label class="check"><input type="checkbox" id="board-link" checked>Link cards on the same table</label>
-      </div>
-      <div class="table-meta" id="board-note" role="status"></div>
-      <div id="board-list"></div>
-      <div class="board-grid" id="board-grid" hidden></div>
-    </details>
     <div class="card">
-      <h3>Summary of the columns in use</h3>
-      <div class="table-wrap" id="summary-wrap"><table class="data" id="summary"></table></div>
+      <div class="under-tabs" id="under-tabs" role="tablist" aria-label="Under the chart">
+        <button type="button" role="tab" id="under-summary" aria-controls="summary-card" aria-selected="true">Summary</button>
+        <button type="button" role="tab" id="under-rows" aria-controls="rows-card" aria-selected="false">Rows</button>
+        <button type="button" role="tab" id="under-board" aria-controls="board-card" aria-selected="false">Chart board</button>
+        <button type="button" role="tab" id="under-model" aria-controls="model-card" aria-selected="false">Join tables</button>
+        <button type="button" role="tab" id="under-sql" aria-controls="sql-card" aria-selected="false">SQL</button>
+      </div>
+      <div id="summary-card" role="tabpanel" aria-labelledby="under-summary">
+        <div class="table-wrap" id="summary-wrap"><table class="data" id="summary"></table></div>
+      </div>
+      <div id="rows-card" role="tabpanel" aria-labelledby="under-rows" hidden>
+        <div class="row table-meta" id="rows-note"><span id="rows-count"></span><button type="button" class="link" id="see-all-rows">See every row</button></div>
+        <div id="rows-body"></div>
+      </div>
+      <div id="board-card" role="tabpanel" aria-labelledby="under-board" hidden>
+        <p class="table-meta">Save the chart on show, put several on the board, and drag across one to filter the others that read the same table.</p>
+        <div class="row board-bar">
+          <input type="text" id="board-name" placeholder="Name this chart" aria-label="Chart name" autocomplete="off">
+          <button type="button" class="ghost" id="board-save">Save this chart</button>
+          <label class="check"><input type="checkbox" id="board-link" checked>Link cards on the same table</label>
+        </div>
+        <div class="table-meta" id="board-note" role="status"></div>
+        <div id="board-list"></div>
+        <div class="board-grid" id="board-grid" hidden></div>
+      </div>
+      <div id="model-card" role="tabpanel" aria-labelledby="under-model" hidden>
+        <div id="model-body" class="group"></div>
+        <div class="table-meta" id="model-status" role="status"></div>
+      </div>
+      <div id="sql-card" role="tabpanel" aria-labelledby="under-sql" hidden>
+        <p>The query behind this chart. Run it in your DuckDB database to check the chart. The page itself does the last steps, such as leaving out extreme values, grouping a histogram’s dates and turning counts into shares.</p>
+        <div class="row"><button type="button" class="ghost" id="copy-sql">Copy SQL</button><span class="table-meta" id="copy-note"></span></div>
+        <pre class="sql" id="sql"></pre>
+      </div>
     </div>
-    <details class="card" id="sql-card">
-      <summary>The same query against the warehouse</summary>
-      <p style="margin-top: 8px;">Run it in your DuckDB database to check the chart. The page itself does the last steps, such as leaving out extreme values, grouping a histogram’s dates and turning counts into shares.</p>
-      <div class="row"><button type="button" class="ghost" id="copy-sql">Copy SQL</button><span class="table-meta" id="copy-note"></span></div>
-      <pre class="sql" id="sql"></pre>
-    </details>
   </section>
 </main>
 </div>

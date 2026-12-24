@@ -1,5 +1,5 @@
 /* What happens after any change on the Explorer tab: check the choices, load the columns, apply the filters,
-   draw the chart, then write the summary table and the matching SQL under it. */
+   draw the chart, then write the summary, the rows and the matching SQL under it. */
 // ---------------------------------------------------------------- render pipeline
 const ROLE_PLURAL = { numeric: "number", date: "date", category: "text" };
 /** Why the chart cannot be drawn on this table (a required column kind it lacks), or "". */
@@ -58,7 +58,7 @@ async function drawChart() {
   const names = neededNames();
   const missing = missingColumnMessage(), tooWide = missing ? "" : tooWideMessage(m, names);
   if (missing || tooWide) {
-    destroyChart(); lastOut = null;
+    destroyChart(); lastOut = null; showNumbers();
     $("chart-title").textContent = tooWide ? "Too many columns to show at once" : `${CHARTS[state.chart].label} needs a column this table does not have`;
     $("chart-note").textContent = "";
     showSql("");
@@ -75,7 +75,7 @@ async function drawChart() {
   try {
     cols = await loadColumns(m, names);
   } catch (e) {
-    if (token_ === renderToken) { showSql(""); setStatus(e.message || String(e), true); }
+    if (token_ === renderToken) { showSql(""); showNumbers(); setStatus(e.message || String(e), true); }
     return;
   }
   if (token_ !== renderToken) return;
@@ -102,7 +102,7 @@ async function drawChart() {
     $("copy-csv").hidden = $("copy-md").hidden = !out.table;
     toolsNote(out.brush ? "Drag across the chart to filter to that range." : "");
     renderLegend(out.legend);
-    renderSummary(out.cols || cols, keep, out.summaryColumns || names);
+    showNumbers(out.cols || cols, keep, out.summaryColumns || names);
   } catch (e) {
     if (!(e instanceof ChartMessage)) console.error(e);
     destroyChart(); lastOut = null; $("chart-notice").hidden = true;
@@ -110,7 +110,7 @@ async function drawChart() {
     $("chart-title").textContent = "Nothing to draw";
     $("chart-note").textContent = "";
     renderLegend(null);
-    $("summary").innerHTML = "";
+    showNumbers();
     setStatus(e.message || String(e), true);
   }
 }

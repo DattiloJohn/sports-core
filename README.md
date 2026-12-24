@@ -84,6 +84,10 @@ first lines say in plain words what each is for:
 | `styles/` | the colors, sizes and spacing |
 | `scripts/` | what the page does; the numbers give the order in which the files are read |
 
+The Explorer tab has three parts. On the left, a strip with the kinds of chart; beside it, the charts of the open kind and
+the controls; on the right, the chart, with Summary, Rows, Chart board, Join tables and SQL in one box under it. A chart
+is added in `05_chart_menu.js`, and its picture in `05a_chart_icons.js`.
+
 A dashboard keeps only what the others do not have, in a folder of its own: its settings (team colors, first chart, the
 notes for the AI) and its own tabs, such as the player card. The top of `dashboard_page/__init__.py` says which files that
 folder may hold, and `SETTINGS` in `page/scripts/01_page_setup.js` lists every setting.

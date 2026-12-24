@@ -7,10 +7,17 @@ $("table").addEventListener("change", e => {
   state.filters = state.filters.filter(f => columnInfo(f.column));
   renderControls(); render();
 });
+$("chart-groups").addEventListener("click", e => {
+  const b = e.target.closest("button[data-chart-group]"); if (!b) return;
+  openGroup = b.dataset.chartGroup;   // only the buttons change: the chart stays until one of them is pressed
+  renderChartTypes();
+  $("chart-groups").querySelector("[aria-pressed=true]").focus();   // the buttons were drawn again: the keyboard stays on this one
+});
 $("chart-types").addEventListener("click", e => {
   const b = e.target.closest("button[data-chart]"); if (!b) return;
   state.chart = b.dataset.chart;
   renderControls(); render();
+  $("chart-types").querySelector("[aria-pressed=true]").focus();
 });
 function setField(key, value) {
   state.fields[key] = value;

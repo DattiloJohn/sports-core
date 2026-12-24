@@ -35,7 +35,7 @@ table.data.pivot tr.grand td { font-weight: 700; border-top: 2px solid var(--rul
 .status { font-size: calc(13px * var(--text-scale)); color: var(--ink-2); padding: 10px 0 0; }
 .status.error { color: var(--red-text); }
 .status[hidden] { display: none; }
-#summary-wrap { max-height: min(520px, 70vh); }   /* every column of a wide table scrolls inside the card */
+#summary-wrap, #rows-body .table-wrap { max-height: min(520px, 70vh); }   /* every column of a wide table scrolls inside the card */
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: calc(12px * var(--text-scale)); color: var(--ink-2); margin-top: 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }

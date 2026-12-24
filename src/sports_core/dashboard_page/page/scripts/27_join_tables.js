@@ -1,4 +1,4 @@
-/* “Join tables and add calculated columns” on the Explorer tab: combines tables into a new one to chart. */
+/* “Join tables” on the Explorer tab: combines tables into a new one to chart. */
 // ---------------------------------------------------------------- data models: joins and calculated columns
 // A model is a base table, up to three joins and up to eight calculated columns. It becomes a table of its own,
 // "model.<name>", that every chart, filter and export reads like any other: DuckDB runs its SQL once, and the chart
@@ -169,8 +169,7 @@ const optionList = (values, chosen, blank) => (blank ? `<option value="">${blank
 const joinableTables = () => [...TABLES.values()].filter(t => !t.sql && !t.spec).map(t => t.table).sort();
 
 function renderModelCard() {
-  const card = $("model-card");
-  if (!card.open) return;
+  if ($("model-card").hidden) return;   // drawn when it is opened
   const m = meta(), body = $("model-body");
   if (m.table === QUERY_TABLE) { body.innerHTML = `<p class="table-meta">A query result already is your own SQL: write the join or the column there. Pick a warehouse table to use this card.</p>`; return; }
   syncDraft();
@@ -209,7 +208,6 @@ function useTable(table) {
   state.filters = state.filters.filter(f => columnInfo(f.column));
   renderControls(); render();
 }
-$("model-card").addEventListener("toggle", renderModelCard);
 $("model-body").addEventListener("input", e => {
   const t = e.target;
   if (t.id === "model-name") modelDraft.name = t.value;
