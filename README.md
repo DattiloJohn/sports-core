@@ -14,6 +14,7 @@ had its own copy, so a fix in one did not reach the others.
 | `run_records.py` | Writes down which code and data produced a result, so it can be repeated. |
 | `model_lists.py` | The lists of models to try, and the settings to try for each: one list for wins, one for total runs, one for winning margins, one for player and pitcher counts. |
 | `model_search.py` | The search itself: tries every setting, corrects the predictions, blends the best boosters and picks a winner on games it has not learned from. |
+| `agreed_models.py` | Notices when a list of models, a setting or a seed was changed by accident, and says what changed. |
 | `run_models.py` | **The command that runs every project's searches** (see below). |
 | `dashboard_page/` | The page every dashboard shares: the Explorer, the Data tab, the charts, the themes and the settings box (see below). |
 
@@ -46,6 +47,7 @@ cd ~/sports-core && /Library/Frameworks/Python.framework/Versions/3.12/bin/pytho
 | `BaseballModel:totals` | run one search |
 | `all --check` | try 2 settings per model to see that it works; nothing is saved |
 | `NBA:win --again` | run a search again although it is already saved |
+| `NBA --accept` | agree to a change you made to the models, their settings or the seed; runs nothing |
 
 - **It is slow.** One NBA player-prop search has taken about 5 hours, and there are four, so `all`
   takes a day or more. Start with one search.
@@ -66,6 +68,8 @@ cd ~/sports-core && /Library/Frameworks/Python.framework/Versions/3.12/bin/pytho
 To add a search, add it to `SEARCHES` in that project's `src/modeling/searches.py`. To change what
 is tried in every project that shares a list, edit `model_lists.py`. After an
 edit to a list, this command runs the searches saved with that list again.
+After either change, that project's tests name what changed until you agree to it with `NBA --accept` (or the
+project you changed). A change to a shared list affects every project that uses it.
 
 ## The page every dashboard shares
 

@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sports-core"
-version = "0.3.3"
+version = "0.4.0"
 description = "Code shared by the BaseballModel, NBA and NFL projects and by their dashboards"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["duckdb>=1.5", "numpy>=2.2", "pandas>=2.2", "pydantic>=2.13", "scikit-learn>=1.6"]
 
 [project.optional-dependencies]
-# Needed only by model_lists, model_search and run_models.
+# Needed only by model_lists, agreed_models, model_search and run_models.
 models = ["catboost>=1.2", "lightgbm>=4.5", "scipy>=1.15", "tqdm>=4.66", "xgboost>=2.1"]
 
 [tool.hatch.build.targets.wheel]

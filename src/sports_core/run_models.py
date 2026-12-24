@@ -8,10 +8,13 @@ list, saves the best one and prints how each did::
     python -m sports_core.run_models NBA                    # one project
     python -m sports_core.run_models BaseballModel:totals   # one search
     python -m sports_core.run_models all --check            # a short test run that saves nothing
+    python -m sports_core.run_models NBA --accept           # agree to a changed list of models
 
 A search already saved for exactly the same data and list of models is shown, not run again;
 ``--again`` runs it anyway. If one search fails, the others still run. A full list takes hours, and
 all of them together more than a day, so look at the ``--list`` first.
+
+``--accept`` runs nothing: see :mod:`sports_core.agreed_models`.
 
 Each project lists its searches as ``SEARCHES`` in ``src/modeling/searches.py`` (a name for each
 :class:`SearchJob`). Every project calls its code ``src``, so each runs in a process of its own,
@@ -37,6 +40,7 @@ from typing import Any, ClassVar, Final, Protocol
 
 import pandas as pd
 
+from sports_core.agreed_models import accept_models
 from sports_core.model_lists import ModelSpec, quick_models, specs_fingerprint
 from sports_core.model_search import search_fit_count
 
@@ -224,6 +228,17 @@ def run_here(names: Sequence[str], *, listing: bool, check: bool, again: bool) -
     return failures
 
 
+def accept_here(names: Sequence[str]) -> None:
+    """Agree to the models now in the code of the project in the current folder.
+
+    Raises:
+        SystemExit: If a single search is named, because the list covers the whole project.
+    """
+    if names:
+        raise SystemExit("--accept covers a whole project, so leave out the search's name")
+    print(f"{Path.cwd().name}: {accept_models(importlib.import_module(SEARCHES_MODULE))}")
+
+
 def requested(targets: Sequence[str]) -> dict[str, list[str]]:
     """The searches asked for, by project; an empty list means all of that project's.
 
@@ -279,12 +294,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Try every model and setting of a project, and save the best.",
     )
     parser.add_argument("targets", nargs="*", help="all, a project, or project:search")
-    parser.add_argument("--list", action="store_true", help="show what can be run, and stop")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="show what can be run, and stop")
     mode.add_argument("--check", action="store_true", help="a short test run; saves nothing")
     mode.add_argument("--again", action="store_true", help="run even if already saved")
+    mode.add_argument("--accept", action="store_true", help="agree to changed models; runs none")
     parser.add_argument("--here", action="store_true", help=argparse.SUPPRESS)
     arguments = parser.parse_args(argv)
+    if arguments.here and arguments.accept:
+        accept_here(arguments.targets)
+        return 0
     if arguments.here:
         failures = run_here(
             arguments.targets,
@@ -295,7 +314,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("name a project or a search, or use all (--list shows them)")
 
     folder = Path(os.environ.get(PROJECTS_FOLDER_VARIABLE, Path.home()))
-    flags = [f"--{name}" for name in ("list", "check", "again") if getattr(arguments, name)]
+    modes = ("list", "check", "again", "accept")
+    flags = [f"--{name}" for name in modes if getattr(arguments, name)]
     failed = []
     for project, names in requested(arguments.targets or ["all"]).items():
         if arguments.list:

@@ -40,6 +40,7 @@ class Job(SearchJob):
     def scores(self, data, result): return pd.DataFrame({"model": ["Ridge"]})
 
 SEARCHES = {"broken": Job(False), "good": Job(True)}
+CHOICES = {"seed": 7}
 """  # noqa: E501
 
 
@@ -365,6 +366,21 @@ def test_listing_and_a_wrong_name(projects: Path, capfd: pytest.CaptureFixture[s
     assert "no search called nothing; there is broken, good" in capfd.readouterr().err
     with pytest.raises(SystemExit):
         run_models.main([])
+
+
+def test_accepting_the_models_runs_nothing(
+    projects: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    assert run_models.main(["NFL:good", "--accept"]) == 1
+    assert "leave out the search's name" in capfd.readouterr().err
+    assert not list(projects.rglob("agreed_models.json"))
+    assert run_models.main(["NFL", "--accept"]) == 0
+    shown = capfd.readouterr().out
+    assert "NFL: accepted:" in shown and "good: added" in shown
+    assert (projects / "NFL" / "src" / "modeling" / "agreed_models.json").exists()
+    assert not list(projects.rglob("saved.txt"))
+    assert run_models.main(["NFL", "--accept"]) == 0
+    assert "nothing to accept" in capfd.readouterr().out
 
 
 def test_light_modules_do_not_load_the_boosters() -> None:
