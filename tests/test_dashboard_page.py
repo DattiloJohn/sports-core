@@ -1,0 +1,139 @@
+"""The page every dashboard shares: how it is put together, and rules its files must keep."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from sports_core.dashboard_page import (
+    GAP,
+    PAGE_FOLDER,
+    PageLook,
+    fill,
+    page_template,
+    script_safe_json,
+)
+
+LOOK = PageLook(short_name="shop", title='Tom & "Ann" <Shop>', theme="parchment", text_size=110)
+THEMES = (PAGE_FOLDER / "scripts" / "00_theme_and_fonts.js").read_text(encoding="utf-8")
+NODE = shutil.which("node")
+
+
+def own_file(folder: Path, name: str, text: str) -> None:
+    (folder / name).parent.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text(text, encoding="utf-8")
+
+
+def contrast(one: str, other: str) -> float:
+    """How well two colors can be told apart (WCAG): 1 is not at all, and text needs 4.5."""
+
+    def brightness(color: str) -> float:
+        digits = color[1:] if len(color) == 7 else "".join(2 * digit for digit in color[1:])
+        parts = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        linear = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    low, high = sorted((brightness(one), brightness(other)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_only_the_data_and_the_stability_page_are_left_to_fill() -> None:
+    page = page_template(LOOK)
+    assert sorted(GAP.findall(page)) == ["DATA", "STABILITY_PAGE"]
+    assert "<title>Tom &amp; &quot;Ann&quot; &lt;Shop&gt;</title>" in page
+    assert 'data-dashboard="shop" data-first-theme="parchment" data-first-text-size="110"' in page
+
+
+def test_a_dashboards_own_files_take_their_place_among_the_shared_ones(tmp_path: Path) -> None:
+    own_file(tmp_path, "scripts/30a_games.js", "/* own script */\n")
+    own_file(tmp_path, "scripts/.notes.js", "/* hidden */\n")
+    own_file(tmp_path, "styles/9_games.css", "/* own style */\n")
+    for name in ("more_tabs", "last_tabs", "more_on_explorer", "more_panels"):
+        own_file(tmp_path, f"html/{name}.html", f"<!-- own {name} -->\n")
+    page = page_template(LOOK, tmp_path)
+    before, after = (
+        (PAGE_FOLDER / "scripts" / name).read_text(encoding="utf-8").splitlines()[0]
+        for name in ("30_several_charts.js", "31_saved_charts.js")
+    )
+    assert page.index(before) < page.index("/* own script */") < page.index(after)
+    assert page.index("/* own style */") < page.index("</style>")
+    places = [page.index(f"<!-- own {name} -->") for name in ("more_tabs", "last_tabs")]
+    assert places[0] < page.index('id="tab-stability"') < places[1]
+    assert "own more_on_explorer" in page
+    assert "own more_panels" in page
+    assert "hidden" not in page.split("own script")[1].splitlines()[0]
+    assert "/* hidden */" not in page
+
+
+def test_a_file_with_the_name_of_a_shared_one_is_refused(tmp_path: Path) -> None:
+    own_file(tmp_path, "scripts/05_chart_menu.js", "")
+    with pytest.raises(ValueError, match=r"05_chart_menu\.js: the shared page has a file"):
+        page_template(LOOK, tmp_path)
+
+
+def test_filled_text_is_not_searched_for_gaps() -> None:
+    assert fill("__A__ __B__ __C__", {"A": "__B__", "B": "x"}) == "__B__ x __C__"
+
+
+def test_data_cannot_end_the_script_it_sits_in() -> None:
+    assert script_safe_json({"a": "</script>é"}) == '{"a":"\\u003c/script>é"}'
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_the_scripts_are_valid_javascript() -> None:
+    scripts = re.findall(r'<script(?: type="module")?>\n(.*?)</script>', page_template(LOOK), re.S)
+    assert len(scripts) == 2
+    for script in scripts:
+        checked = subprocess.run(
+            [str(NODE), "--check", "--input-type=module", "-"],
+            input=script, capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        assert checked.returncode == 0, checked.stderr
+
+
+@pytest.mark.parametrize(
+    "file", [p for p in PAGE_FOLDER.rglob("*.*") if p.name[0] != "."], ids=lambda file: file.name
+)
+def test_every_file_opens_with_an_explanation_and_names_no_sport(file: Path) -> None:
+    text = GAP.sub("", file.read_text(encoding="utf-8"))
+    assert re.match(r"(<!doctype html>\n)?(/\*|<!--) \S", text)
+    assert not re.search(r"(?i)\b(nfl|mlb|nba|baseball|football|statcast|pff)\b", text)
+
+
+def test_a_rule_for_narrow_screens_adjusts_something_the_shared_styles_define() -> None:
+    """A dashboard's own styles come later and would win: its narrow-screen rules belong beside them."""
+    styles = "".join(
+        p.read_text(encoding="utf-8") for p in sorted(PAGE_FOLDER.glob("styles/*.css"))
+    )
+    styles = re.sub(r"/\*.*?\*/", "", styles, flags=re.S)
+    narrow = re.compile(r"@(?:media|container)[^{]*\{((?:[^{}]*\{[^{}]*\})*)\s*\}")
+    inside, outside = " ".join(narrow.findall(styles)), narrow.sub("", styles)
+    classes = [set(re.findall(r"\.([a-z][\w-]+)", text)) for text in (inside, outside)]
+    assert classes[0]
+    assert classes[0] - classes[1] == set()
+
+
+def test_links_buttons_and_sql_numbers_are_readable_in_every_theme() -> None:
+    styles = (PAGE_FOLDER / "styles" / "1_colors_and_themes.css").read_text(encoding="utf-8")
+    numbers, texts = (
+        re.findall(rf'"--{name}": "(#\w+)"', THEMES) for name in ("sql-number", "red-text")
+    )
+    themes = []
+    lines = re.findall(r'^    "[a-z-]+": \[("[^"]+", "(?:light|dark)", .*)\],$', THEMES, re.M)
+    for line in lines:
+        _, mode, surface, wash, *_, accent, on_accent, _ = re.findall(r'"([^"]+)"', line)
+        number = "#4f3fb8" if '"Parchment"' in line else numbers[mode == "dark"]
+        themes.append((surface, wash, accent, on_accent, number, texts[mode == "dark"]))
+    named = [
+        re.findall(rf"--{name}: (#\w+);", styles)
+        for name in ("surface", "wash", "accent", "on-accent", "sql-number", "red-text")
+    ]
+    themes += zip(*named, strict=True)
+    assert len(themes) == len(lines) + 3  # and light, dark and "same as the computer"
+    for surface, wash, accent, on_accent, *sql in themes:
+        assert min(contrast(color, wash) for color in sql) >= 4.5
+        assert min(contrast(accent, other) for other in (surface, wash, on_accent)) >= 4.5

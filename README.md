@@ -15,6 +15,7 @@ had its own copy, so a fix in one did not reach the others.
 | `model_lists.py` | The lists of models to try, and the settings to try for each: one list for wins, one for total runs, one for winning margins, one for player and pitcher counts. |
 | `model_search.py` | The search itself: tries every setting, corrects the predictions, blends the best boosters and picks a winner on games it has not learned from. |
 | `run_models.py` | **The command that runs every project's searches** (see below). |
+| `dashboard_page/` | The page every dashboard shares: the Explorer, the Data tab, the charts, the themes and the settings box (see below). |
 
 Nothing here is about one sport. Anything that is stays in that sport's project.
 
@@ -64,6 +65,31 @@ To add a search, add it to `SEARCHES` in that project's `src/modeling/searches.p
 is tried in every project that shares a list, edit `model_lists.py`. After an
 edit to a list, this command runs the searches saved with that list again.
 
+## The page every dashboard shares
+
+Baseball Analysis, NFL Analysis and every dashboard made with `dashboards.new_dashboard` (in BaseballModel) are one
+page with different data. That page is kept once, in `src/sports_core/dashboard_page/page/`, cut into small files whose
+first lines say in plain words what each is for:
+
+| Folder | Holds |
+|---|---|
+| `html/` | the words, boxes and buttons |
+| `styles/` | the colors, sizes and spacing |
+| `scripts/` | what the page does; the numbers give the order in which the files are read |
+
+A dashboard keeps only what the others do not have, in a folder of its own: its settings (team colors, first chart, the
+notes for the AI) and its own tabs, such as the player card. The top of `dashboard_page/__init__.py` says which files that
+folder may hold, and `SETTINGS` in `page/scripts/01_page_setup.js` lists every setting.
+
+**A change to the page reaches every dashboard, so follow all of these steps:**
+
+1. Change the file here, raise `version`, and run the checks at the end of this README.
+2. Install (next section). Nothing changes on a dashboard until this is done.
+3. Rebuild each dashboard and run its project's tests. A dashboard's own scripts may use any function of the shared
+   page, so renaming or removing one here can break a tab there; those tests notice.
+
+The scheduled morning jobs rebuild and upload the pages, so an installed change goes online the next morning by itself.
+
 ## Install, and after every change
 
 The projects use an installed copy, not this folder, so a half-finished edit cannot break their
@@ -88,7 +114,7 @@ cd ~/sports-core && PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/py
 
 ## Before adding something
 
-- At least two projects need it, and their versions give the same results. The lists of models for
+- At least two projects or dashboards need it, and their versions give the same results. The lists of models for
   baseball totals and margins are here too, so that all the lists are in one place.
 - The warehouses decide whether a table is out of date from the files that built it, and they do
   not watch this package. Do not move code here that decides what goes into a table.
