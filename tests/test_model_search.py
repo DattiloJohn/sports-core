@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 import numpy as np
 import pandas as pd
 import pytest
+from joblib import Parallel, delayed
 from pydantic import ValidationError
 from scipy.optimize import OptimizeResult
 from sklearn.base import clone
@@ -18,6 +19,7 @@ from sklearn.exceptions import FitFailedWarning
 from sklearn.frozen import FrozenEstimator
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
+from sklearn.utils._openmp_helpers import _openmp_effective_n_threads as openmp_threads
 
 from sports_core import model_lists, model_search
 from sports_core.model_lists import ModelSpec
@@ -523,3 +525,35 @@ def test_a_search_on_every_processor_gives_the_same_result() -> None:
     scores = [search.cv_results_["mean_test_score"].tolist() for search in found]
     assert found[0].best_params_ == found[1].best_params_ and scores[0] == scores[1]
     assert [search.n_jobs for search in found] == [1, -1]
+
+
+class ThreadCountingMean(DummyRegressor):  # type: ignore[misc]  # sklearn is untyped
+    """Notes how many OpenMP threads a fit in this process may use."""
+
+    seen: ClassVar[list[int]] = []
+
+    def fit(self, features: Any, actual: Any, sample_weight: Any = None) -> Any:
+        self.seen.append(openmp_threads())
+        return super().fit(features, actual, sample_weight)
+
+
+def test_a_worker_gets_one_thread_and_this_process_no_more_than_the_cap() -> None:
+    before = openmp_threads()
+    with model_search.cpu_cap(2):
+        assert openmp_threads() == min(2, before)
+        assert Parallel(n_jobs=2)(delayed(openmp_threads)() for _ in range(4)) == [1] * 4
+    with model_search.cpu_cap(-1):
+        assert openmp_threads() == before
+    assert openmp_threads() == before
+
+
+def test_every_fit_of_a_search_is_within_the_cap() -> None:
+    ThreadCountingMean.seen.clear()
+    features, actual = counts()
+    spec = ModelSpec(
+        estimator=ThreadCountingMean(),
+        parameter_space={"strategy": ["mean", "median"]},
+        search_iterations=None,
+    )
+    model_search.run_searches({"mean": spec}, features, actual, model_search.MEAN_SCORING, SETTINGS)
+    assert ThreadCountingMean.seen == [1] * 11  # two settings on five folds, then the refit

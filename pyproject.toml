@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sports-core"
-version = "0.8.0"
+version = "0.8.1"
 description = "Code shared by the BaseballModel, NBA and NFL projects and by their dashboards"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -12,7 +12,10 @@ dependencies = ["duckdb>=1.5", "numpy>=2.2", "pandas>=2.2", "pydantic>=2.13", "s
 
 [project.optional-dependencies]
 # Needed only by model_lists, agreed_models, model_search and run_models.
-models = ["catboost>=1.2", "lightgbm>=4.5", "scipy>=1.15", "tqdm>=4.66", "xgboost>=2.1"]
+models = [
+    "catboost>=1.2", "joblib>=1.3", "lightgbm>=4.5", "scipy>=1.15", "threadpoolctl>=3.1", "tqdm>=4.66",
+    "xgboost>=2.1",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sports_core"]
@@ -30,7 +33,7 @@ files = ["src", "tests"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["catboost.*", "lightgbm.*", "scipy.*", "sklearn.*", "tqdm.*", "xgboost.*"]
+module = ["catboost.*", "joblib.*", "lightgbm.*", "scipy.*", "sklearn.*", "threadpoolctl.*", "tqdm.*", "xgboost.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
