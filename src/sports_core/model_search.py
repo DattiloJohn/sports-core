@@ -22,11 +22,13 @@ from __future__ import annotations
 
 import time
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import Any, ClassVar, Final, NamedTuple, Protocol, Self, TypeAlias, runtime_checkable
 
 import numpy as np
 import pandas as pd
+from joblib import parallel_config
 from numpy.typing import ArrayLike, NDArray
 from pydantic import BaseModel, ConfigDict
 from scipy.optimize import minimize, minimize_scalar
@@ -35,6 +37,7 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.exceptions import ConvergenceWarning, FitFailedWarning
 from sklearn.metrics import brier_score_loss
 from sklearn.model_selection import GridSearchCV, ParameterGrid, RandomizedSearchCV, TimeSeriesSplit
+from threadpoolctl import threadpool_limits
 from tqdm import tqdm
 
 from sports_core.model_lists import ModelSpec
@@ -130,6 +133,23 @@ def make_search(
     )
 
 
+@contextmanager
+def cpu_cap(n_jobs: int) -> Iterator[None]:
+    """Keep a search within ``n_jobs`` processors.
+
+    HistGradientBoosting has no ``n_jobs``: it starts an OpenMP thread per core here and, by
+    joblib's default, several in each worker process. On these small tables the extra threads
+    mostly wait for each other. A worker now gets one, and this process at most ``n_jobs``; the
+    fitted models do not depend on the number of threads.
+    """
+    limit = None if n_jobs == -1 else n_jobs
+    with (
+        threadpool_limits(limits=limit, user_api="openmp"),
+        parallel_config("loky", inner_max_num_threads=1),
+    ):
+        yield
+
+
 def search_fit_count(spec: ModelSpec, cv_splits: int = CV_SPLITS) -> int:
     """Model fits one family's search runs: its candidate settings times the folds."""
     return (spec.search_iterations or len(ParameterGrid(spec.parameter_space))) * cv_splits
@@ -159,7 +179,7 @@ def run_searches(
         progress.set_postfix_str(f"searching {name} ({search_fit_count(spec)} fits)")
         started = time.time()
         search = make_search(spec, cv, scoring, settings)
-        with warnings.catch_warnings():
+        with cpu_cap(settings.n_jobs), warnings.catch_warnings():
             warnings.simplefilter("ignore", category=ConvergenceWarning)
             warnings.simplefilter("ignore", category=FitFailedWarning)
             warnings.filterwarnings(

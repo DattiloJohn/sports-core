@@ -61,6 +61,9 @@ cd ~/sports-core && /Library/Frameworks/Python.framework/Versions/3.12/bin/pytho
 - A search saved some other way has no record of its list. The output says so, and `--again` makes sure.
 - The output names the winner. The winner is picked on games set aside for choosing, so it is not
   always the model with the lowest test error in the table.
+- `run_searches` keeps to the project's `N_JOBS` processors: one thread per worker process, also for
+  HistGradientBoosting, which has no setting of its own for it (`cpu_cap` in `model_search.py`). NFL's
+  own search calls `make_search` directly and is not covered.
 - Ctrl-C stops everything. If one search fails, the rest still run, and the end of the output says which project failed.
 - A search compares models. It does not change which model a project uses for its predictions.
 - Not included: NFL's `wide_search`, which chose its adopted model, and the fixed models that are
