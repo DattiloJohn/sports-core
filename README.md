@@ -17,6 +17,7 @@ had its own copy, so a fix in one did not reach the others.
 | `agreed_models.py` | Notices when a list of models, a setting or a seed was changed by accident, and says what changed. |
 | `run_models.py` | **The command that runs every project's searches** (see below). |
 | `dashboard_server.py` | Shows a dashboard in the browser on this computer, and keeps the queries and charts saved on it. |
+| `dashboard_export.py` | Says what each kind of database column becomes in a dashboard's files, and swaps in new files only when all are finished. |
 | `dashboard_page/` | The page every dashboard shares: the Explorer, the Data tab, the charts, the themes and the settings box (see below). |
 
 Nothing here is about one sport. Anything that is stays in that sport's project.
