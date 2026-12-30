@@ -4,6 +4,21 @@
 .dash-bar .dash-space { flex: 1; }
 .dash-bar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .dash-bar button:disabled { opacity: 0.45; cursor: default; }
+/* While editing: words typed where they stand, buttons on the selected tile, a slot for each kind of first tile. */
+#dashboard-panel [contenteditable] { cursor: text; border-radius: 4px; }
+#dashboard-panel [contenteditable]:hover { outline: 1px dashed var(--muted); }
+#dashboard-panel [contenteditable]:empty::before { content: attr(data-hint); color: var(--muted); }
+.dash-top [contenteditable] { display: block; }
+.dash-tools { display: none; position: absolute; left: 4px; right: 22px; bottom: 4px; z-index: 4; flex-wrap: wrap; justify-content: flex-end; gap: 4px; pointer-events: none; }
+.dash-tools button { pointer-events: auto; }
+.dash-editing .dash-tile.selected .dash-tools { display: flex; }
+.dash-is-text .dash-tools { top: 2px; right: 34px; bottom: auto; }
+.dash-tools button { font: calc(12px * var(--text-scale)) var(--body); padding: 3px 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
+.dash-tools button:hover { background: var(--wash); }
+.dash-typing { width: 100%; resize: vertical; padding: 6px; font: calc(13px * var(--text-scale)) var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--accent); border-radius: 6px; }
+.dash-slots { display: flex; flex-wrap: wrap; gap: 10px; }
+.dash-slots button { flex: 1 1 140px; padding: 26px 10px; border-style: dashed; }
+.field select[size] { width: 100%; height: auto; padding: 4px; }
 .dash-top { margin: 18px 0 14px; text-align: var(--dash-side, left); }
 .dash-name { margin: 0; font-size: calc(26px * var(--text-scale)); line-height: 1.2; }
 .dash-top p { display: inline-block; max-width: 75ch; margin: 6px 0 0; color: var(--ink-2); font-size: calc(14.5px * var(--text-scale)); }
@@ -14,15 +29,28 @@
 #dashboard-panel [style*="--display"] :is(h2, h3, h4) { font-family: var(--display); }
 .dash-paper { width: 700px; }   /* while the height of the words on paper is measured */
 .dash-painted { padding: 16px; border-radius: 10px; }
+/* Not seen: stand-in tiles the Format panel reads the theme's sizes off. */
+.dash-sample { position: absolute; left: -9999px; top: 0; width: 400px; visibility: hidden; }
 /* The Format panel stands beside the tiles, and under them where there is no room. */
 #dash-main.formatting { display: grid; grid-template-columns: minmax(0, 1fr) calc(290px * var(--text-scale)); gap: 16px; align-items: start; }
 .dash-format { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; }
 .dash-format h2 { margin: 0 0 6px; font-size: calc(16px * var(--text-scale)); }
 .dash-format-tools { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
-.dash-format textarea { width: 100%; min-height: 90px; resize: vertical; padding: 8px; font: calc(13px * var(--text-scale)) var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+.dash-format textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px; font: calc(13px * var(--text-scale)) var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
 .format-part { border-top: 1px solid var(--rule); padding: 8px 0; }
 .format-part > summary { cursor: pointer; font-weight: 600; font-size: calc(13px * var(--text-scale)); color: var(--ink); }
 .format-part > .group { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+/* The dashboard's panel: tabs, and under them a setting to a row, its name on the left. */
+.format-section { margin-top: 12px; }
+.format-section > h3 { margin: 0 0 6px; font-size: calc(11.5px * var(--text-scale)); font-weight: 600; color: var(--muted); }
+.format-section > .group { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.dash-format .under-tabs { margin-bottom: 0; }
+.dash-format .field { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; column-gap: 8px; }
+/* a box that needs the whole width, font names among them */
+.dash-format .field:has(textarea, [data-find], input[type="file"], [data-set$="Font"], [data-set$=".font"]) { grid-template-columns: minmax(0, 1fr); }
+.dash-format .field > .def { grid-column: 1 / -1; }
+.dash-format .color-box label.check { flex: 1; flex-direction: row-reverse; justify-content: space-between; }
+.dash-format .color-box input[type="color"] { border-color: var(--muted); }
 .color-box { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .color-box input[type="color"] { width: 30px; height: 22px; padding: 0; border: 1px solid var(--rule); border-radius: 4px; background: none; cursor: pointer; }
 .color-box .link { font-size: calc(12px * var(--text-scale)); }
@@ -89,19 +117,20 @@
 .dash-dialog { width: min(620px, 94vw); max-height: 90vh; overflow: auto; color: var(--ink); }
 .dash-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dash-dialog.wide { width: min(1100px, 94vw); }
+.dash-dialog .table-wrap:has(> table.details) { max-height: none; }   /* the box scrolls, not each table in it */
 .dash-dialog form { display: grid; gap: 10px; }
 .dash-dialog textarea { width: 100%; min-height: 150px; padding: 8px; font: calc(13px * var(--text-scale)) var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
 @media screen and (max-width: 1050px) {   /* the Format panel lies over the bottom of the window */
   #dash-main.formatting { display: block; padding-bottom: 46vh; }
   .dash-format { position: fixed; inset: auto 0 0 0; top: auto; z-index: 20; max-height: 44vh; box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25); }
-  .format-part > .group { grid-template-columns: repeat(auto-fill, minmax(calc(210px * var(--text-scale)), 1fr)); align-items: end; }
+  :is(.format-part, .format-section) > .group { grid-template-columns: repeat(auto-fill, minmax(calc(210px * var(--text-scale)), 1fr)); align-items: end; }
 }
 @media screen and (max-width: 800px) {   /* one tile under the other */
   .dash-grid:not(.dash-paper) .dash-tile { grid-column: 1 / -1; }
 }
 @media print {   /* only the open dashboard, for "Save as PDF" */
   body:has(#dashboard-panel:not([hidden])) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }   /* a dark theme's pale words need its dark ground */
-  body:has(#dashboard-panel:not([hidden])) :is(.masthead, .tabs, .dash-bar, #dash-note, .dash-filters button, .dash-menu, .dash-grip, .dash-resize, .dash-format) { display: none; }
+  body:has(#dashboard-panel:not([hidden])) :is(.masthead, .tabs, .dash-bar, #dash-note, .dash-filters button, .dash-menu, .dash-tools, .dash-slots, .dash-grip, .dash-resize, .dash-format, [contenteditable]:empty) { display: none; }
   .dash-tile { break-inside: avoid; }
   #dash-main.formatting { display: block; }
   .dash-box canvas { max-width: 100%; height: auto !important; }   /* paper is narrower than the window: keep the shape */

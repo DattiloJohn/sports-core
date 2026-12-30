@@ -329,3 +329,34 @@ console.log(JSON.stringify({{ first, stale: last !== first[0], unknown: $("lb-bo
     assert "cell faded" in poor and "--pc-low) 60%" in poor
     assert "Show 500 more" in table
     assert status.startswith("Wins, highest first · first 2 of 1,500 players with a value")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_dashboard_on_this_computer_starts_in_github_light() -> None:
+    """Its published copy keeps the theme it was built with, and a theme the viewer chose stays in both."""
+    script = f"""const source = {json.dumps(THEMES)};
+const first = (hostname, saved) => {{
+  const node = {{ dataset: {{ dashboard: "shop", firstTheme: "parchment-dark", firstTextSize: "100" }},
+    style: {{ setProperty() {{}}, removeProperty() {{}} }}, setAttribute() {{}},
+    removeAttribute() {{}}, append() {{}} }};
+  const window = {{ location: {{ hostname }} }};
+  const document = {{ documentElement: node, head: node, createElement: () => ({{}}) }};
+  const localStorage = {{ getItem: () => JSON.stringify(saved) }};
+  new Function("window", "document", "localStorage", source)(window, document, localStorage);
+  return window.pageSettings.value("theme");
+}};
+console.log(JSON.stringify([first("localhost", null), first("example.com", null),
+  first("127.0.0.1", {{ theme: "parchment-dark", look: 0 }}),
+  first("localhost", {{ theme: "parchment-dark", look: 1 }}),
+  first("localhost", {{ theme: "nord", look: 0 }})]));"""
+    run = subprocess.run(
+        [str(NODE), "-"], input=script, capture_output=True, text=True, check=False
+    )
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == [
+        "github-light",
+        "parchment-dark",
+        "github-light",  # saved while parchment dark was the first theme: not a choice
+        "parchment-dark",  # chosen since
+        "nord",
+    ]

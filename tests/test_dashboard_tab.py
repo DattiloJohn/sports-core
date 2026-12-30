@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -368,3 +369,238 @@ console.log(JSON.stringify(stretchedRows([{{ start: 0, tall: 50, missing: 9 }}, 
   {{ start: 50, tall: 90, missing: 0 }}, {{ start: 50, tall: 50, missing: 0 }},
   {{ start: 100, tall: 40, missing: 3 }}])));""")
     assert found == [59, 59, 93, 50, 43]
+
+
+def test_a_table_search_keeps_the_names_that_hold_every_typed_word() -> None:
+    found = answers(f"""{CONTENTS}
+console.log(JSON.stringify(["", "test", "GOLD ath", "ath silver"].map(typed =>
+  matchesSearch("gold.athletic_testing", typed))));""")
+    assert found == [True, True, True, False]
+
+
+def test_a_search_narrows_a_dialogs_list_but_never_picks_in_the_panel() -> None:
+    found = answers(f"""{CONTENTS}
+const list = (set, chosen) => {{
+  let options = ["", "gold.games", "gold.players"].map(value => ({{ value, text: value || "Nothing" }})), at = chosen;
+  const select = {{ dataset: {{ set }}, dispatched: 0, dispatchEvent() {{ this.dispatched++; }},
+    get options() {{ return options; }}, replaceChildren(...lines) {{ options = lines; }},
+    get value() {{ return options.some(o => o.value === at) ? at : ""; }},
+    set value(next) {{ at = options.some(o => o.value === next) ? next : null; }},
+    get selectedIndex() {{ return options.findIndex(o => o.value === at); }} }};
+  return select;
+}};
+const run = (select, typed) => {{
+  narrowList({{ value: typed, parentElement: {{ querySelector: () => select }} }});
+  return [select.value, select.dispatched, select.options.length];
+}};
+const dialog = list(undefined, ""), panel = list("tile.table", "gold.games");
+console.log(JSON.stringify([run(dialog, "play"), run(dialog, ""), run(panel, "play"), panel.selectedIndex]));""")
+    assert found == [["gold.players", 1, 2], ["gold.players", 1, 3], ["", 0, 2], -1]
+
+
+def test_the_panel_puts_the_main_boxes_on_the_first_tab_and_keeps_every_other_one() -> None:
+    source = part("31d_format_panel.js", "const MAIN_BOXES", "const TILE_NAMES")
+    found = answers(f"""{source}
+const boxes = names => names.map(set => ({{ set }}));
+const made = tabbedPanel([{{ title: "Words", boxes: boxes(["tile.text", "style.align"]), more: "button" }},
+  {{ title: "Card style", tab: "Style", boxes: boxes(["style.bg", "place.w"]) }}], "text");
+console.log(JSON.stringify(made.map(p => [p.title, p.tab, p.more ?? "", p.boxes.map(b => b.set)])));""")
+    assert found == [
+        ["Basics", "Basics", "button", ["tile.text", "place.w"]],
+        ["Words", "Basics", "", ["style.align"]],
+        ["Card style", "Style", "", ["style.bg"]],
+    ]
+
+
+def test_every_button_on_a_tile_does_something() -> None:
+    editing, tiles = (
+        shared("31c_dashboard_editing.js"),
+        shared("31b_dashboard_tiles.js"),
+    )
+    menus = editing[editing.index("const TILE_MENU") : editing.index("const placeOf")]
+    offered = re.findall(r'\["(\w+)", "', menus) + re.findall(r'data-do="(\w+)"', tiles)
+    actions = editing[editing.index("const TILE_ACTIONS") : editing.index("const runAction")]
+    assert {"format", "change", "copy", "delete"} <= set(offered)
+    assert [name for name in offered if not re.search(rf"\b{name}:", actions)] == []
+
+
+def test_one_tab_of_the_panel_is_on_show_and_the_first_where_the_name_is_unknown() -> None:
+    found = answers(f"""{CONTENTS}
+const made = (key, name) => ({{ dataset: {{ [key]: name }}, setAttribute(_, on) {{ this.on = on; }} }});
+const names = ["Basics", "Style"];
+const buttons = names.map(n => made("tabPick", n)), panels = names.map(n => made("tabPanel", n));
+const root = {{ dataset: {{}}, querySelectorAll: s => (s === "[data-tab-pick]" ? buttons : panels) }};
+console.log(JSON.stringify(["Style", "Data"].map(name => {{
+  showTab(root, name);
+  return [root.dataset.tab, buttons.map(b => b.on), panels.map(p => p.hidden)];
+}})));""")
+    assert found == [
+        ["Style", ["false", "true"], [True, False]],
+        ["Basics", ["true", "false"], [False, True]],
+    ]
+
+
+def test_every_setting_says_what_it_means() -> None:
+    numbers = part("31d_format_panel.js", "const TILE_HELP", "/** Which clicks")
+    places = part("31d_format_panel.js", "const placeBoxes", "function tileParts")
+    found = answers(f"""{LOOKS}
+{shared("31a_dashboard_contents.js")}
+const TABLES = new Map(), QUERY_TABLE = "query", numericColumns = () => [], asOptions = () => [];
+{numbers}
+{places}
+const axes = {{ x: {{ kind: "number" }}, y: {{ kind: "number", id: "y" }}, y2: {{ kind: "number" }} }};
+const look = lookBoxes({{}}, {{ title: "", axes, marks: ["bar", "line"], legend: true }});
+const every = [...TILE_CONTROLS, ...PAGE_CONTROLS, ...CHART_STYLE, ...look.words, ...look.axes,
+  ...numberBoxes({{ agg: "mean" }}), ...placeBoxes({{ kind: "chart" }})];
+console.log(JSON.stringify([every.length > 90, every.filter(one => !one.help).map(one => one.key ?? one.set)]));""")
+    assert found == [True, []]
+
+
+def test_a_box_shows_the_default_itself_and_never_the_word_automatic() -> None:
+    found = answers(f"""{COMMON}
+const esc = String, weight = [["", "Default"], ["600", "Semibold"]];
+const colors = {{ set: "style.bg", label: "Background", kind: "color", value: "#000000", auto: "#ffffff" }};
+const list = {{ set: "style.titleWeight", label: "Title weight", kind: "select", options: weight, auto: "600" }};
+const size = {{ set: "style.titleSize", label: "Title size", kind: "number", auto: "13–18", help: "Size." }};
+const shown = [list, size, colors].map(box => boxHtml(box));
+console.log(JSON.stringify(shown));""")
+    assert ">Semibold (default)</option>" in found[0]
+    assert 'placeholder="13–18"' in found[1]
+    assert 'data-tip="Size. Default: 13 to 18, depending on where it is used."' in found[1]
+    assert ">Reset</button>" in found[2]
+    for name in ("10a_style_boxes.js", "11a_titles_and_axes.js", "31a_dashboard_contents.js"):
+        assert "Automatic" not in shared(name), name
+
+
+def test_several_defaults_are_one_value_a_range_or_said_to_vary() -> None:
+    rule = part("31d_format_panel.js", "function together", "/** The theme's value")
+    found = answers(f"""const finite = Number.isFinite;
+{rule}
+console.log(JSON.stringify([[15, 15], [18, 13, 15], ["left", "600"], [""]].map(together)));""")
+    assert found == [15, "13–18", "Varies", ""]
+
+
+def test_a_chart_setting_no_chart_has_still_says_something() -> None:
+    rule = part("31d_format_panel.js", "function unusedChartDefault", "/** `parts` with every box")
+    found = answers(f"""const pageSettings = {{ CHOICES: {{ mono: {{ options: {{ plex: ["IBM Plex Mono"] }} }} }},
+  value: () => "plex" }};
+{rule}
+const keys = ["lineWidth", "lineStyle", "pointSize", "barWidth", "barCorner", "targetWidth", "axisSize", "font"];
+console.log(JSON.stringify(keys.map(unusedChartDefault)));""")
+    assert all(shown != "" for shown in found)
+
+
+def test_a_bars_rounding_is_read_when_each_corner_has_its_own() -> None:
+    rule = part("11a_titles_and_axes.js", "const cornerOf", "/** What a chart shows")
+    found = answers(f"""{rule}
+console.log(JSON.stringify([{{ topLeft: 3, topRight: 3 }}, 4, undefined].map(cornerOf)));""")
+    assert found == [3, 4, 0]
+
+
+DRILL = f"""{CONTENTS}
+const dash = {{ drilled: new Map(), style: {{}}, editing: false }};
+const chartUnder = () => ({{}}), PICKABLE = new Set(["bar"]), loaded = [], said = [];
+const TABLES = new Map([["t", {{ columns: ["venue", "season", "team"].map(name => ({{ name, role: "category" }})) }}]]);
+const loadColumns = async (table, names) => Object.fromEntries(names.map(name => [name, ["Home", "2026"]]));
+const dashNote = words => said.push(words), drillInto = (id, level) => loaded.push(level);
+{part("31b_dashboard_tiles.js", "/** A tile's chart as it is drawn", "const DRAW_TILE")}
+{part("31b_dashboard_tiles.js", "/** The field a level of drill-down", "function drillInto")}
+{part("31b_dashboard_tiles.js", "/** A click on a pivot's row", "/** A click on a bar")}
+const tile = {{ id: "a", kind: "chart", drill: ["team"], formats: {{ "": "one" }},
+  spec: {{ table: "t", chart: "pivot", fields: {{ r1: "venue", r2: "season" }}, filters: [], opts: {{}} }} }};
+"""
+
+
+def test_an_opened_pivot_row_is_broken_down_by_the_next_column() -> None:
+    found = answers(f"""{DRILL}
+const home = {{ column: "venue", role: "category", values: ["Home"] }};
+dash.drilled.set("a", [[home, {{ column: "season", role: "category", values: ["2026"] }}]]);
+const spec = tileSpec(tile);
+console.log(JSON.stringify([spec.fields, spec.filters.map(f => f.column), spec.opts.table.formats,
+  tile.spec.fields.r1]));""")
+    assert found == [{"r1": "team", "r2": ""}, ["venue", "season"], {"": "one"}, "venue"]
+
+
+def test_a_row_opens_with_its_own_values_and_a_stale_or_missing_one_does_not() -> None:
+    found = answers(f"""{DRILL}
+await openRow({{ tile }}, [["venue", "Home"], ["season", "2026"]]);
+await openRow({{ tile }}, [["team", "Home"]]);   // left over from a table drawn before
+await openRow({{ tile }}, [["venue", "(missing)"]]);
+dash.editing = true; await openRow({{ tile }}, [["venue", "Home"]]);
+console.log(JSON.stringify([loaded.map(level => level.map(f => f.values[0])), said.length]));""")
+    assert found == [[["Home", "2026"]], 1]
+
+
+def test_a_table_tile_keeps_its_number_formats_and_offers_only_what_it_has() -> None:
+    found = answers(f"""{CONTENTS}
+{part("11a_titles_and_axes.js", "const NUMBER_FORMATS", "};")}}};
+const tile = chart => ({{ kind: "chart", spec: {{ table: "t", chart, fields: {{}} }} }});
+const keys = chart => styledParts(tile(chart)).find(([part]) => part === "Table")?.[1].map(one => one.key) ?? [];
+const kept = cleanTile({{ ...tile("table"), formats: {{ runs: "two", won: "nonsense", day: "auto" }} }});
+console.log(JSON.stringify([kept.formats, ["pivot", "table", "corr", "bar"].map(chart =>
+  ["stripes", "noTotals", "tableSize"].filter(key => keys(chart).includes(key)))]));""")
+    assert found == [
+        {"runs": "two"},
+        [["stripes", "noTotals", "tableSize"], ["stripes", "tableSize"], ["tableSize"], []],
+    ]
+
+
+def test_a_tables_chosen_number_format_is_for_numbers_only() -> None:
+    rule = part("17_rows_table.js", "const plainWords", "const grids")
+    found = answers(f"""const finite = Number.isFinite, isZoned = () => false, fmtCell = v => `as stored ${{v}}`;
+const NUMBER_FORMATS = {{ two: ["", v => v.toFixed(2)] }};
+{rule}
+const number = {{ role: "numeric" }};
+console.log(JSON.stringify([gridText(2, number, "two"), gridText(null, number, "two"), gridText(2, number),
+  gridText("A", {{ role: "category" }}, "two"), plainWords("runs_scored")]));""")
+    assert found == ["2.00", "as stored null", "as stored 2", "as stored A", "Runs scored"]
+
+
+def test_a_few_rows_are_read_from_a_large_table_whatever_the_file_hands_over() -> None:
+    rule = part("02_load_data.js", "async function readRows", "async function loadColumns")
+    found = answers(f"""const isZoned = () => false, normalise = v => v, COMPRESSORS = {{}};
+const fileParts = () => [{{ file: "f", bytes: 1 }}], fileBuffer = async name => name, asked = [];
+const parquetRead = async ({{ rowStart, rowEnd, columns, onChunk }}) => {{
+  asked.push([rowStart, rowEnd]);   // a whole row group arrives, not only the rows asked for
+  for (const columnName of columns) onChunk({{ columnName, rowStart: 4, columnData: [4, 5, 6, 7, 8, 9] }});
+}};
+{rule}
+const meta = {{ columns: [{{ name: "runs", role: "numeric" }}] }};
+console.log(JSON.stringify([await readRows(meta, ["runs"], 6, 9), asked]));""")
+    assert found == [{"runs": [6, 7, 8]}, [[6, 9]]]
+
+
+def test_a_row_lists_the_rows_of_its_own_game_and_side() -> None:
+    found = answers(f"""{COMMON}
+const esc = String, dataTable = (head, rows) => JSON.stringify([head.map(([h]) => h), rows]);
+const gridText = (value, info, format) => (format ? value.toFixed(1) : String(value));
+const held = {{ game: [1, 2, 2, 2, 3], team: ["A", "A", "B", "A", "A"], ip: [1, 2, 3, 4, 5] }};
+const columns = [{{ name: "team", role: "category" }}, {{ name: "ip", role: "numeric" }}];
+const TABLES = new Map([["lines", {{ columns }}]]), loadColumns = async () => held;
+const readRows = async (table, names, start, end) =>
+  Object.fromEntries(names.map(name => [name, held[name].slice(start, end)]));
+{part("31c_dashboard_editing.js", "/** The rows of one listed table", "// ---- between")}
+const listed = {{ title: "Pitching", table: "lines", match: ["game", "team"], columns: [["ip", "IP", "one"]] }};
+console.log(JSON.stringify([await detailTable(listed, {{ game: [2], team: ["A"] }}, 0),
+  await detailTable(listed, {{ game: [9], team: ["A"] }}, 0)]));""")
+    assert found == [
+        '<h3>Pitching</h3>[["IP"],[["2.0"],["4.0"]]]',
+        "<h3>Pitching</h3><p>Nothing is recorded.</p>",
+    ]
+
+
+def test_rows_open_only_outside_editing_and_only_with_the_listed_tables_on_the_page() -> None:
+    rule = part(
+        "31b_dashboard_tiles.js",
+        "/** What the project lists under a row",
+        "/** A table's rows are cells",
+    )
+    found = answers(f"""const dash = {{ editing: false }}, TABLES = new Map([["lines", {{}}]]);
+const SETTINGS = {{ row_details: {{ games: [{{ table: "lines" }}, {{ table: "gone" }}] }} }};
+{rule}
+const tile = (chart, table) => ({{ spec: {{ chart, table }} }});
+const tiles = [tile("table", "games"), tile("pivot", "games"), tile("table", "other"), {{}}];
+const open = tiles.map(t => rowDetails(t).length);
+dash.editing = true;
+console.log(JSON.stringify([open, rowDetails(tile("table", "games")).length]));""")
+    assert found == [[1, 0, 0, 0], 0]

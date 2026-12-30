@@ -334,7 +334,8 @@ DRAW.pivot = function (cols, keep) {
   const lines = [...rowKeys.values()].sort((a, b) => compareKeys(a[0], b[0]) || (a[1] === undefined ? 0 : compareKeys(a[1], b[1])));
   if (lines.length > PIVOT_MAX_ROWS) throw new ChartMessage(`${lines.length.toLocaleString()} row groups: pick columns with fewer distinct values (at most ${PIVOT_MAX_ROWS}).`);
   const heads = [...colKeys, PIVOT_ALL];
-  const fmtCell = v => (v === null ? "" : f.agg === "count" ? v.toLocaleString() : fmt(v));
+  const { formats = {}, plain } = state.opts.table ?? {}, format = NUMBER_FORMATS[formats[""]]?.[1] ?? (f.agg === "count" ? v => v.toLocaleString() : fmt);
+  const fmtCell = v => (v === null ? "" : format(v)), heading = name => esc(plain ? plainWords(name) : name);
   const shades = lines.flatMap(([r1, r2]) => (across ? colKeys : [PIVOT_ALL]).map(c => value(`${r1}\u0001${r2 ?? ""}\u0001${c}`))).filter(finite);
   const low = Math.min(...shades), high = Math.max(...shades);
   const cell = (r1, r2, c, cls) => {
@@ -343,20 +344,21 @@ DRAW.pivot = function (cols, keep) {
     const style = shaded ? ` style="--heat:${heat}%; color:${textOn(alpha(token("--single"), heat / 100), token("--ink"), 4.5)}"` : "";
     return `<td class="num${shaded ? " cell" : ""}"${style}>${fmtCell(v)}</td>`;
   };
-  const tr = (labels, r1, r2, cls) => `<tr class="${cls}">${labels}${heads.map(c => cell(r1, r2, c, cls)).join("")}</tr>`;
+  const keys = (...values) => ` data-keys="${esc(JSON.stringify(values.map((v, i) => [rowFields[i], v])))}"`;   // a dashboard opens the row
+  const tr = (labels, r1, r2, cls, data = "") => `<tr class="${cls}"${data}>${labels}${heads.map(c => cell(r1, r2, c, cls)).join("")}</tr>`;
   const out = [];
   let lastR1 = null;
-  const flush = r1 => { if (f.r2 && r1 !== null) out.push(tr(`<td colspan="2"><b>${esc(r1)} total</b></td>`, r1, PIVOT_ALL, "subtotal")); };
+  const flush = r1 => { if (f.r2 && r1 !== null) out.push(tr(`<td colspan="2"><b>${esc(r1)} total</b></td>`, r1, PIVOT_ALL, "subtotal", keys(r1))); };
   for (const [r1, r2] of lines) {
     if (f.r2 && lastR1 !== null && r1 !== lastR1) flush(lastR1);
-    out.push(tr(f.r2 ? `<td>${r1 === lastR1 ? "" : esc(r1)}</td><td>${esc(r2)}</td>` : `<td>${esc(r1)}</td>`, r1, r2 ?? "", ""));
+    out.push(tr(f.r2 ? `<td>${r1 === lastR1 ? "" : esc(r1)}</td><td>${esc(r2)}</td>` : `<td>${esc(r1)}</td>`, r1, r2 ?? "", "", f.r2 ? keys(r1, r2) : keys(r1)));
     lastR1 = r1;
   }
   if (f.r2) flush(lastR1);
   out.push(tr(`<td${f.r2 ? ' colspan="2"' : ""}><b>All rows</b></td>`, PIVOT_ALL, PIVOT_ALL, "grand"));
   destroyChart(); showSurface("heatmap");
   const headCells = heads.map(c => `<th class="num">${c === PIVOT_ALL ? "All" : esc(c)}</th>`).join("");
-  surface.heat.innerHTML = `<div class="table-wrap"><table class="data pivot"><thead><tr>${f.r2 ? `<th>${esc(f.r1)}</th><th>${esc(f.r2)}</th>` : `<th>${esc(f.r1)}</th>`}${headCells}</tr>${across ? `<tr><th colspan="${(f.r2 ? 2 : 1)}"></th><th colspan="${heads.length}" class="num">${esc(across)}</th></tr>` : ""}</thead><tbody>${out.join("")}</tbody></table></div>`
+  surface.heat.innerHTML = `<div class="table-wrap"><table class="data pivot"><thead><tr>${rowFields.map(name => `<th>${heading(name)}</th>`).join("")}${headCells}</tr>${across ? `<tr><th colspan="${(f.r2 ? 2 : 1)}"></th><th colspan="${heads.length}" class="num">${heading(across)}</th></tr>` : ""}</thead><tbody>${out.join("")}</tbody></table></div>`
     + `<div class="scale"><span>Subtotals and totals are computed from the rows, not from the cells above them.${colCounts.size > colKeys.length ? ` Only the ${colKeys.length} most common values of ${esc(across)} are columns; the All column still counts every row.` : ""}</span></div>`;
   const dims = [...rowFields, across].filter(Boolean).map(q);
   const sets = [];

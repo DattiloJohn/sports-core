@@ -281,6 +281,8 @@ function hoverText(name, table) {
 }
 document.addEventListener("mouseover", e => {
   if (e.target.closest("#ask-help")) { showAskHelp(); placeTip(e); return; }
+  const setting = e.target.closest("[data-tip]");
+  if (setting?.dataset.tip) { showSettingTip(setting); placeTip(e); return; }
   if (e.target.closest("[data-own-tips]")) return;   // a part of the page that shows its own
   const el = e.target.closest("[data-col]");
   const definition = el ? hoverText(el.dataset.col, el.dataset.table || state.table) : "";
@@ -291,5 +293,27 @@ document.addEventListener("mouseover", e => {
   placeTip(e);
 });
 document.addEventListener("mousemove", e => { if (!tip.hidden) placeTip(e); });
+/** What a setting means, in the same box. */
+function showSettingTip(node) {
+  (document.fullscreenElement ?? document.body).append(tip);   // over a dashboard shown full screen too
+  tip.textContent = node.dataset.tip;
+  tip.hidden = false;
+}
+// The keyboard reads the same: the tooltip of the setting it reaches, under it. Escape puts it away.
+let byKeyboard = false;
+document.addEventListener("pointerdown", () => { byKeyboard = false; tip.hidden = true; });
+document.addEventListener("keydown", e => { byKeyboard = true; if (e.key === "Escape") tip.hidden = true; });
+document.addEventListener("focusin", e => {
+  const node = e.target.closest("[data-tip]") ?? e.target.closest(".field, .check, .color-box")?.querySelector("[data-tip]");
+  if (!byKeyboard || !node?.dataset.tip) return;
+  e.target.setAttribute("aria-describedby", tip.id);
+  requestAnimationFrame(() => {   // after the scroll that brought it into view, which puts a tooltip away
+    if (document.activeElement !== e.target) return;
+    showSettingTip(node);
+    const at = e.target.getBoundingClientRect();
+    placeTip({ clientX: at.left, clientY: at.bottom });
+  });
+});
+document.addEventListener("focusout", () => { tip.hidden = true; });
 document.addEventListener("scroll", () => { tip.hidden = true; }, true);
 

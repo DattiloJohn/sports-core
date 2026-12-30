@@ -7,7 +7,7 @@ const dash = {
   cards: new Map(),    // tile id -> what is on the page for it
   filters: [],         // the dashboard's filters with the values chosen now
   picked: new Map(),   // tile id -> the filters made by clicking or dragging on it
-  drilled: new Map(),  // tile id -> the filters of the levels above the one on show
+  drilled: new Map(),  // tile id -> for each level above the one on show, the filters that opened it
   past: [], future: [],   // for Undo and Redo
   ready: null,         // the page's ready-made dashboards, made when first asked for
   style: {},           // the open dashboard's style
@@ -45,10 +45,12 @@ const chartUnder = tile => cleanStyle({ ...inkOn(groundOf(tile, dash.style)), fo
 /** A tile's chart as it is drawn: at the level drilled to, one chart, from a sample of the points. */
 function tileSpec(tile) {
   const spec = structuredClone(tile.spec), above = dash.drilled.get(tile.id) ?? [];
-  if (above.length) spec.fields.x = tile.drill[above.length - 1];
-  spec.filters = [...spec.filters, ...above];
+  if (above.length) spec.fields[drillField(spec)] = tile.drill[above.length - 1];
+  if (above.length && spec.chart === "pivot") spec.fields.r2 = "";
+  spec.filters = [...spec.filters, ...above.flat()];
   const look = { ...chartUnder(tile), ...spec.opts.look };   // the dashboard's colors, under the chart's own
-  spec.opts = { ...spec.opts, look: Object.keys(look).length ? look : null, theme: { ...themeOn(groundOf(tile, dash.style)), ...(dash.style.wordFont ? { "--body": pageSettings.useFont(dash.style.wordFont) } : {}) }, facet: "", playBy: "", style: spec.opts.style === "canvas" ? "points" : spec.opts.style ?? "points" };
+  const { rowSpace, tableSize, plainHeads } = tileStyle(tile, dash.style);
+  spec.opts = { ...spec.opts, table: { row: ROW_SPACE[rowSpace], size: tableSize, plain: plainHeads, formats: tile.formats ?? {} }, look: Object.keys(look).length ? look : null, theme: { ...themeOn(groundOf(tile, dash.style)), ...(dash.style.wordFont ? { "--body": pageSettings.useFont(dash.style.wordFont) } : {}) }, facet: "", playBy: "", style: spec.opts.style === "canvas" ? "points" : spec.opts.style ?? "points" };
   return spec;
 }
 
@@ -56,11 +58,19 @@ const DRAW_TILE = {
   async chart(card, used, wanted) {
     const { tile, surf } = card, spec = tileSpec(tile), { opts } = tile.spec;
     if (!CHARTS[spec.chart]) throw new ChartMessage(`this page has no “${spec.chart}” chart.`);
+    const details = rowDetails(tile), hint = details.length ? `click a row for ${details.map(d => d.title.toLowerCase()).join(" and ")}` : "";
+    surf.grid.classList.toggle("opens", !!hint);   // the table marks its rows as it is drawn
+    surf.grid.title = hint;
     const out = await drawSpec(spec, surf, { extraFilters: used, wanted, admit: (table, names) => admitCard(dash.cards, card, table, names) });
     if (!out) return null;
     if (opts.facet || opts.playBy) out.note += " · drawn as one chart: panels and play are on the Explorer";
     const chosen = chosenOn(tile);
     if (surf.chart && PICKABLE.has(spec.chart) && chosen?.column === spec.fields.x) fadeOthers(surf.chart, String(chosen.values?.[0] ?? chosen.min));
+    const opens = spec.chart === "pivot" && opensFurther(tile);
+    surf.heat.classList.toggle("opens", opens);
+    for (const row of surf.heat.querySelectorAll("tr[data-keys]")) if (opens) row.tabIndex = 0;
+    if (opens) out.note += " · click a row to break it down";
+    if (hint) out.note += ` · ${hint}`;
     surf.canvas.setAttribute("role", "img"); surf.canvas.setAttribute("aria-label", out.title);
     return out;
   },
@@ -78,7 +88,10 @@ const DRAW_TILE = {
     return { title: tile.title || numberTitle(tile), note: `${counted(found.rows, "row")}${found.step ? ` in ${found.step}` : ""}`,
       table: () => (tile.by ? { head: [tile.by, "value", "n"], rows: found.steps.map(s => [s.step, s.value, s.rows]) } : { head: ["value", "n"], rows: [[found.value, found.rows]] }) };
   },
-  async text({ tile, body }) { body.innerHTML = textHtml(tile.text); return { title: "" }; },
+  async text({ tile, body }) {
+    if (!body.contains(document.activeElement)) body.innerHTML = textHtml(tile.text);   // words being typed stay
+    return { title: "" };
+  },
   async image({ tile, body }) {
     if (!IMAGE_SOURCE.test(tile.src)) throw new ChartMessage("choose a picture in the Format panel.");
     body.innerHTML = `<img class="dash-image" src="${esc(tile.src)}" alt="${esc(tile.alt)}">`;
@@ -132,14 +145,16 @@ function putStyle(root, controls, style) {
 }
 function putPageStyle(style = dash.style) {
   const panel = $("dashboard-panel");
-  putStyle(panel, PAGE_CONTROLS, { ...cleanStyle(inkOn(style.pageBg), PAGE_CONTROLS), ...(style.filterBg ? { filterColor: inkOn(style.filterBg).titleColor } : {}), ...style });
+  putStyle(panel, PAGE_CONTROLS, { ...pageInk(style), ...style });
   $("dash-page").classList.toggle("dash-painted", !!style.pageBg);
-  $("dash-grid").style.setProperty("--dash-gap", `${style.gap ?? 12}px`);
+  $("dash-grid").style.setProperty("--dash-gap", `${style.gap ?? TILE_GAP}px`);
 }
 function putTileStyle({ tile, node, out }, style = tileStyle(tile, dash.style)) {
   for (const name of Object.keys(themeOn("#ffffff"))) node.style.removeProperty(name);
   for (const [name, color] of Object.entries(themeOn(groundOf(tile, dash.style)))) node.style.setProperty(name, color);
   putStyle(node, TILE_CONTROLS, style);
+  node.dataset.rows = style.rowSpace ?? "";
+  node.toggleAttribute("data-striped", !!style.stripes);
   node.classList.toggle("dash-filled", tile.kind === "text" && !!style.bg);
   node.querySelector(".dash-foot").hidden = !!style.noFoot && !out?.mustSay;
 }
@@ -179,16 +194,17 @@ async function drawTile(card) {
   card.out = out;
   out.mustSay ||= unused.length > 0 || dash.picked.has(tile.id) || dash.drilled.has(tile.id);
   card.node.setAttribute("aria-label", out.title || "Text");
-  card.node.querySelector("h3").textContent = out.title;
-  const about = card.node.querySelector(".dash-about");
-  about.textContent = tile.about ?? ""; about.hidden = !tile.about;
+  for (const [what, words] of [["h3", out.title], [".dash-about", tile.about ?? ""]]) {
+    const node = card.node.querySelector(what);
+    if (node !== document.activeElement) node.textContent = words;
+  }
   renderLegend(out.legend, card.legend);
   const picked = dash.picked.get(tile.id) ?? [], above = dash.drilled.get(tile.id) ?? [];
   const said = [unused.length ? `not filtered by ${unused.map(filterName).join(", ")}: its table has no such column` : "", out.note || ""].filter(Boolean);
-  card.foot.innerHTML = (above.length ? `<button type="button" class="link" data-do="up">↑ Back up</button> ${esc(above.map(describeFilter).join(" › "))} · ` : "")
+  card.foot.innerHTML = (above.length ? `<button type="button" class="link" data-do="up">↑ Back up</button> ${esc(above.map(level => level.map(describeFilter).join(" and ")).join(" › "))} · ` : "")
     + (picked.length ? `<b>${esc(picked.map(describeFilter).join(" and "))}</b> filters the other tiles <button type="button" class="link" data-do="unpick">Clear</button> · ` : "") + esc(said.join(" · "));
-  putTileStyle(card); placeTiles();
-  if (dash.editing && dash.selected === tile.id) renderFormat();   // its axes are known now
+  offerTyping(); putTileStyle(card); placeTiles();
+  if (dash.editing && [tile.id, ""].includes(dash.selected)) renderFormat();   // its axes and lines are known now
 }
 /** Everything a tile's drawing depends on: it is drawn again when this changes. */
 const tileState = tile => JSON.stringify([tile, dash.style, filtersOn(tile), chosenOn(tile), dash.picked.get(tile.id), dash.drilled.get(tile.id)]);
@@ -198,6 +214,7 @@ function makeTileCard(tile) {
   node.className = `card dash-tile dash-is-${tile.kind}`; node.dataset.id = tile.id;
   node.innerHTML = `<div class="dash-head"><button type="button" class="dash-grip" title="Drag to move. With the keyboard: arrows move, Shift and arrows resize." aria-label="Move or resize this tile with the arrow keys">⠿</button><div class="dash-words"><h3></h3><p class="dash-about" hidden></p></div>
     <details class="dash-menu"><summary aria-label="What to do with this tile">⋯</summary><div></div></details></div>
+    <div class="dash-tools" role="toolbar" aria-label="Change this tile">${tile.kind === "chart" ? `<button type="button" data-do="change">Change data</button>` : ""}<button type="button" data-do="copy">Duplicate</button><button type="button" data-do="delete">Delete</button></div>
     <div class="dash-body"></div><div class="legend" hidden></div><div class="table-meta dash-foot"></div><span class="dash-resize" title="Drag to resize"></span>`;
   const [body, legend, foot] = [".dash-body", ".legend", ".dash-foot"].map(what => node.querySelector(what));
   const surf = makeSurface(tile.kind === "chart" ? body : document.createElement("div"), "dash-box");
@@ -228,13 +245,38 @@ function renderTiles() {
 
 // ---- clicking and dragging on a chart
 const PICKABLE = new Set(["bar", "box", "stacked", "stacked100", "lollipop", "waterfall", "pareto", "combo", "pie", "donut", "polar", "funnel", "pyramid", "dumbbell", "bullet"]);
+/** What the project lists under a row of this table tile, from the tables the page has. Nothing while editing. */
+const rowDetails = tile => (dash.editing || tile.spec?.chart !== "table" ? [] : (SETTINGS.row_details[tile.spec.table] ?? []).filter(d => TABLES.has(d.table)));
+/** A table's rows are cells of their own, so the whole row is lit by hand. A click, or Enter, lists what is under it. */
+function listenToRows(card) {
+  const { grid } = card.surf;
+  const rowOf = target => (grid.classList.contains("opens") ? target.closest(".gc[data-row]")?.dataset.row : undefined);
+  const light = row => grid.querySelectorAll(".gc[data-row]").forEach(cell => cell.classList.toggle("lit", cell.dataset.row === row));
+  for (const type of ["pointerover", "focusin"]) grid.addEventListener(type, e => light(rowOf(e.target)));
+  grid.addEventListener("pointerleave", () => light());
+  const list = row => showRowDetails(card, Number(row)).catch(error => dashNote(esc(error.message)));
+  grid.addEventListener("click", e => { if (rowOf(e.target) !== undefined) list(rowOf(e.target)); });
+  grid.addEventListener("keydown", e => {
+    const row = rowOf(e.target), step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (row === undefined || (!step && e.key !== "Enter")) return;
+    e.preventDefault();
+    if (!step) return list(row);
+    const firsts = [...grid.querySelectorAll(".gc[tabindex]")];
+    firsts[firsts.indexOf(e.target) + step]?.focus();
+  });
+}
 function listenToChart(card) {
   const { canvas } = card.surf;
+  listenToRows(card);
   let from = null;
   canvas.addEventListener("pointerdown", e => { from = [e.clientX, e.clientY]; });
   canvas.addEventListener("click", e => {
     if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5) return;   // the end of a drag
     pickCategory(card, e).catch(error => dashNote(esc(error.message)));
+  });
+  for (const type of ["click", "keydown"]) card.surf.heat.addEventListener(type, e => {
+    const row = e.target.closest("tr[data-keys]");
+    if (row && (type === "click" || e.key === "Enter")) openRow(card, JSON.parse(row.dataset.keys)).catch(error => dashNote(esc(error.message)));
   });
   attachBrush(canvas, () => card.surf.chart, found => pick(card.tile.id, found.map(f => ({ ...f, role: TABLES.get(card.tile.spec.table).columns.find(c => c.name === f.column)?.role }))));
 }
@@ -250,6 +292,24 @@ function pick(id, filters) {
   if (JSON.stringify(dash.picked.get(id)) === JSON.stringify(filters)) dash.picked.delete(id); else dash.picked.set(id, filters);   // the same bar again: clear
   renderFilterBar(); renderTiles();
 }
+/** The field a level of drill-down replaces: a pivot's rows, a chart's categories. None where a click cannot drill. */
+const drillField = spec => (spec.chart === "pivot" ? "r1" : PICKABLE.has(spec.chart) ? "x" : null);
+/** Whether a click still has a level to open. */
+const opensFurther = tile => !dash.editing && (dash.drilled.get(tile.id)?.length ?? 0) < (tile.drill?.length ?? 0);
+function drillInto(id, level) {
+  dash.picked.delete(id); dash.drilled.set(id, [...(dash.drilled.get(id) ?? []), level]);
+  renderFilterBar(); renderTiles();
+}
+/** A click on a pivot's row: the rows behind it, broken down by the next column. `keys` are [column, value] pairs. */
+async function openRow(card, keys) {
+  const { tile } = card, spec = tileSpec(tile);
+  // a second click on a table not yet drawn again names columns that are no longer its rows
+  if (!opensFurther(tile) || keys.some(([name], i) => name !== spec.fields[i ? "r2" : "r1"])) return;
+  const table = TABLES.get(spec.table), cols = await loadColumns(table, keys.map(([name]) => name));
+  const level = keys.map(([name, label]) => filterForLabel(table.columns.find(c => c.name === name), cols[name], label));
+  if (level.includes(null)) { dashNote("A row of missing values cannot be opened."); return; }
+  drillInto(tile.id, level);
+}
 /** A click on a bar or slice: the next level when the tile has one, otherwise a filter for the other tiles. */
 async function pickCategory(card, event) {
   const { tile } = card, chart = card.surf.chart, spec = tileSpec(tile);
@@ -259,8 +319,7 @@ async function pickCategory(card, event) {
   const table = TABLES.get(spec.table), column = table.columns.find(c => c.name === spec.fields.x), label = String(chart.data.labels[hit.index]);
   const found = filterForLabel(column, (await loadColumns(table, [column.name]))[column.name], label);
   if (!found) { dashNote(`“${esc(label)}” is not one value of ${esc(column.name)}, so it cannot be chosen.`); return; }
-  const above = dash.drilled.get(tile.id) ?? [];
-  if (above.length < (tile.drill?.length ?? 0)) { dash.picked.delete(tile.id); dash.drilled.set(tile.id, [...above, found]); renderFilterBar(); renderTiles(); }
+  if (opensFurther(tile)) drillInto(tile.id, [found]);
   else if (dash.filters.some(f => f.one && sameColumn(f, found))) setFilters(dash.filters.map(f => (sameColumn(f, found) ? { ...f, ...found } : f)));   // the menu over the tiles follows
   else pick(tile.id, [found]);
 }
