@@ -15,6 +15,9 @@ const svgText = (x, y, s, { anchor = "start", size = 11, fill = token("--muted")
 /** A framed plot area with ticks and titles; ``body(sx, sy)`` draws inside it. Returns the SVG markup and the inner size. */
 let clipCounter = 0;   // each plot's clip path needs its own id when several plots share a page
 function svgPlot({ w, h, x, y, xTitle, yTitle, xFmt = fmt, yFmt = fmt, yLabels = null, body, left = 0 }) {
+  plotAxes = Object.fromEntries([["x", xTitle], ["y", yTitle]].filter(([, title]) => title).map(([name, title]) => [name, { title, kind: "drawn" }]));
+  if (xTitle) xTitle = lookInUse.xTitle || xTitle;
+  if (yTitle) yTitle = lookInUse.yTitle || yTitle;
   const m = { l: Math.round(chartPx(64)) + left, r: 16, t: 12, b: Math.round(chartPx(48)) };
   const iw = w - m.l - m.r, ih = h - m.t - m.b;
   const sx = v => m.l + (v - x.lo) / (x.hi - x.lo) * iw, sy = v => m.t + ih - (v - y.lo) / (y.hi - y.lo) * ih;
@@ -36,10 +39,10 @@ function svgPlot({ w, h, x, y, xTitle, yTitle, xFmt = fmt, yFmt = fmt, yLabels =
 }
 function svgSize() {
   showSurface("heatmap");
-  return { w: Math.max(320, Math.round(surface.heat.clientWidth || 900)), h: Math.round(Math.min(innerWidth <= 600 ? 420 : 460 * Math.max(1, pageSettings.scale()), chartFit())) };
+  return { w: Math.max(320, Math.round(surface.heat.clientWidth || 900)), h: Math.round(surface.height?.() ?? Math.min(innerWidth <= 600 ? 420 : 460 * Math.max(1, pageSettings.scale()), chartFit())) };
 }
 /** Opacity of the series color for a share of the largest cell: a single hue, light to dark. */
-const shade = share => alpha(token("--single"), 0.07 + 0.93 * Math.max(0, Math.min(1, share)));
+const shade = share => alpha(seriesColor(0, 1), 0.07 + 0.93 * Math.max(0, Math.min(1, share)));
 function scaleBar(label, maxText) {
   return `<div class="scale"><span>0</span><span class="bar" style="background: linear-gradient(90deg, ${shade(0)}, ${shade(1)})"></span><span>${esc(maxText)}</span><span>${esc(label)}</span></div>`;
 }

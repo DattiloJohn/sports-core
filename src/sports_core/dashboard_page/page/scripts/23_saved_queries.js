@@ -14,7 +14,7 @@ const library = {
 };
 
 // ---------------------------------------------------------------- shared store
-// Saved queries and saved charts are kept by serve.py in one file
+// Saved queries, saved charts and dashboards are kept by serve.py in one file
 // (/__state__), so every server and port the page is opened on sees the same lists; localStorage belongs to one
 // address. localStorage still holds a copy, and is all there is when the server keeps no store (Python's http.server).
 // Each change is sent as a change (what was added or removed) to the store's latest lists, so a tab left open on
@@ -31,6 +31,9 @@ const queryList = list => Array.isArray(list) ? list.filter(e => e && typeof e.n
 const CHARTS_KEY = `${SHORT_NAME}-charts-v1`;   // [{ name, spec, shown, at }]
 const chartList = list => Array.isArray(list) ? list.filter(e => e && typeof e.name === "string" && e.spec && typeof e.spec === "object" && typeof e.at === "string") : [];
 const localCharts = () => chartList(readJson(CHARTS_KEY, []));
+const DASHBOARDS_KEY = `${SHORT_NAME}-dashboards-v1`;   // [{ name, tiles, filters, views, at }]
+const dashboardList = list => Array.isArray(list) ? list.filter(e => e && typeof e.name === "string" && typeof e.at === "string" && [e.tiles, e.filters, e.views].every(Array.isArray)) : [];
+const localDashboards = () => dashboardList(readJson(DASHBOARDS_KEY, []));
 /** This address's items added to the store's: the same content under its name (numbered or not) once; else a free number. */
 function mergeLists(stored, own, content) {
   const out = [...stored];
@@ -61,6 +64,7 @@ async function putShared(name, value) {
 const SHARED_LISTS = {
   "saved-queries": { key: SAVED_KEY, local: localQueries, clean: queryList, content: e => e.sql, redraw: () => renderLibrary(), note: "library-note" },
   "saved-charts": { key: CHARTS_KEY, local: localCharts, clean: chartList, content: e => e.spec, redraw: () => { renderBoardList(); renderBoard(); }, note: "board-note" },
+  "saved-dashboards": { key: DASHBOARDS_KEY, local: localDashboards, clean: dashboardList, content: e => [e.tiles, e.filters, e.views, e.about, e.style], redraw: () => reloadDashboard(), note: "dash-note" },
   ...SETTINGS.shared_lists,
 };
 const saveLocal = (list, items) => (SHARED_LISTS[list].save ?? (kept => writeJson(SHARED_LISTS[list].key, kept)))(items);
@@ -178,6 +182,7 @@ const sayUnsent = (noteId, status) => say(noteId, `Kept in this browser only: ${
   ? "the shared store is full. Delete a saved item to make room."
   : "the shared store did not take the change. It is sent once the store takes it."}`);
 const writeCharts = (after, added) => writeShared("saved-charts", after, added);
+const writeDashboards = (after, added) => writeShared("saved-dashboards", after, added);
 /** Once Undo has reached the store: calls ``note`` if the store turned out to hold a newer item of that name. */
 const noteIfNewer = (local, entry, note) => shared.queue.then(() => { if (local().some(e => e.name === entry.name && e.at !== entry.at)) note(); });
 const refreshShared = () => { if (!shared.none || pendingChanges().length) sync(); };

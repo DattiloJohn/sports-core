@@ -8,7 +8,7 @@ A dashboard's own folder may hold:
 
 * ``styles/*.css`` and ``scripts/*.js``, placed among the shared files in the order of their names, so
   ``30a_games.js`` runs after ``30_several_charts.js``;
-* ``html/first_tabs.html``, buttons right after "Explorer", and ``html/more_tabs.html`` and
+* ``html/first_tabs.html``, buttons right after "Dashboard", and ``html/more_tabs.html`` and
   ``html/last_tabs.html``, buttons before and after "Stat stability";
 * ``html/more_panels.html``, what those tabs open.
 

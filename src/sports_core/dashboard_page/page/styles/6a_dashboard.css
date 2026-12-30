@@ -1,0 +1,108 @@
+/* The Dashboard tab: its bars of buttons, the grid of tiles, one tile, and the boxes that open over it. */
+.dash-bar, .dash-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.dash-bar select { width: auto; max-width: 100%; }
+.dash-bar .dash-space { flex: 1; }
+.dash-bar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.dash-bar button:disabled { opacity: 0.45; cursor: default; }
+.dash-top { margin: 18px 0 14px; text-align: var(--dash-side, left); }
+.dash-name { margin: 0; font-size: calc(26px * var(--text-scale)); line-height: 1.2; }
+.dash-top p { display: inline-block; max-width: 75ch; margin: 6px 0 0; color: var(--ink-2); font-size: calc(14.5px * var(--text-scale)); }
+.dash-filters { align-items: flex-end; gap: 12px 20px; margin-bottom: 14px; }
+.dash-filters:not(:empty) { padding: 12px 16px; background: var(--wash); border-radius: 10px; }
+/* A font chosen for the dashboard: words take it here, not from the page around it. */
+#dashboard-panel [style*="--body"] { font-family: var(--body); }
+#dashboard-panel [style*="--display"] :is(h2, h3, h4) { font-family: var(--display); }
+.dash-paper { width: 700px; }   /* while the height of the words on paper is measured */
+.dash-painted { padding: 16px; border-radius: 10px; }
+/* The Format panel stands beside the tiles, and under them where there is no room. */
+#dash-main.formatting { display: grid; grid-template-columns: minmax(0, 1fr) calc(290px * var(--text-scale)); gap: 16px; align-items: start; }
+.dash-format { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; }
+.dash-format h2 { margin: 0 0 6px; font-size: calc(16px * var(--text-scale)); }
+.dash-format-tools { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+.dash-format textarea { width: 100%; min-height: 90px; resize: vertical; padding: 8px; font: calc(13px * var(--text-scale)) var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+.format-part { border-top: 1px solid var(--rule); padding: 8px 0; }
+.format-part > summary { cursor: pointer; font-weight: 600; font-size: calc(13px * var(--text-scale)); color: var(--ink); }
+.format-part > .group { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+.color-box { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.color-box input[type="color"] { width: 30px; height: 22px; padding: 0; border: 1px solid var(--rule); border-radius: 4px; background: none; cursor: pointer; }
+.color-box .link { font-size: calc(12px * var(--text-scale)); }
+/* Twelve columns; a tile says how many it takes. Its height is a number of fine rows (FINE_ROW in 31a), the space under it included. */
+.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 4px; gap: 0 var(--dash-gap, 12px); }
+.dash-tile { position: relative; display: flex; flex-direction: column; gap: 8px; grid-column: var(--from, auto) / span var(--wide); grid-row: span var(--tall); margin-bottom: var(--dash-gap, 12px); padding: 14px 16px 10px; border-radius: 10px; color: var(--ink); overflow: hidden; }
+.dash-is-text { padding: 10px 2px; background: none; border-color: transparent; box-shadow: none; }   /* words between the cards, not a card */
+.dash-is-text .dash-head { position: absolute; right: 0; top: 0; }
+.dash-is-text .dash-foot, .dash-grid:not(.dash-editing) .dash-is-text .dash-menu { display: none; }
+.dash-is-text .dash-body { display: flex; flex-direction: column; justify-content: flex-end; overflow: visible; }
+.dash-is-text.dash-filled { padding: 14px 16px; }
+.dash-tile.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dash-editing .dash-tile { cursor: pointer; }
+.dash-is-text .dash-text { flex: none; }
+.dash-image { display: block; width: 100%; height: 100%; }
+#dash-note:not(:empty) { margin: 10px 0; }
+.dash-tile:has(.dash-menu[open]) { overflow: visible; z-index: 5; }
+.dash-tile.drop-before { box-shadow: -4px 0 0 var(--accent); }
+.dash-tile.drop-after { box-shadow: 4px 0 0 var(--accent); }
+.dash-tile.dragged { opacity: 0.4; }
+.dash-tile:fullscreen, #dashboard-panel:fullscreen { background: var(--surface); padding: 20px; overflow: auto; }
+.dash-head { display: flex; align-items: flex-start; gap: 6px; }
+.dash-words { flex: 1; min-width: 0; }
+.dash-head h3 { margin: 0; font-size: calc(15px * var(--text-scale)); line-height: 1.3; }
+.dash-is-number .dash-head h3 { font: 500 calc(13px * var(--text-scale))/1.3 var(--body); color: var(--ink-2); }
+.dash-about { max-width: none; margin: 2px 0 0; font-size: calc(12.5px * var(--text-scale)); line-height: 1.4; color: var(--muted); }
+.dash-grip { cursor: grab; font-size: calc(14px * var(--text-scale)); line-height: 1; padding: 3px 4px; color: var(--muted); background: none; border: 0; }
+.dash-menu { position: relative; }
+.dash-menu > summary { list-style: none; cursor: pointer; padding: 0 6px; border-radius: 4px; color: var(--ink-2); font-weight: 700; }
+.dash-menu > summary::-webkit-details-marker { display: none; }
+.dash-menu > div { position: absolute; right: 0; z-index: 30; display: grid; min-width: calc(190px * var(--text-scale)); padding: 4px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); }
+.dash-menu > div button { font: calc(13px * var(--text-scale)) var(--body); text-align: left; padding: 6px 8px; color: var(--ink); background: none; border: 0; border-radius: 4px; cursor: pointer; }
+.dash-menu > div button:hover { background: var(--wash); }
+.dash-body { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: auto; }
+.dash-box { position: relative; height: 100%; overflow-y: auto; }
+.dash-body .grid, .dash-body .table-wrap { height: 100%; max-height: none; }
+.dash-tile .legend { margin: 0; max-height: 3.2em; overflow-y: auto; }
+.dash-foot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; font-size: calc(11px * var(--text-scale)); }
+.dash-foot:hover, .dash-foot:focus-within { -webkit-line-clamp: none; }
+.dash-resize { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, var(--muted) 55% 65%, transparent 65% 78%, var(--muted) 78% 88%, transparent 88%); }
+.dash-text { color: var(--ink); overflow-wrap: anywhere; }
+.dash-text h2 { margin: 0 0 2px; line-height: 1.2; font-size: calc(18px * var(--text-scale)); }
+.dash-text h4 { margin: 2px 0; font-size: calc(14.5px * var(--text-scale)); }
+.dash-text hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--rule); }
+.dash-text p { max-width: 90ch; margin: 0 0 4px; color: var(--ink-2); }
+.dash-number { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.dash-number > b { display: block; font: 600 calc(32px * var(--text-scale))/1.1 var(--body); font-variant-numeric: tabular-nums; }
+.dash-number > b:not([class]) { color: var(--ink); }
+.dash-number svg { color: var(--single); display: block; flex: 1; width: 100%; min-height: calc(26px * var(--text-scale)); max-height: calc(60px * var(--text-scale)); margin-top: 6px; }
+.dash-number polygon { fill: currentColor; opacity: 0.14; }
+.dash-number rect { fill: currentColor; opacity: 0.75; }
+.dash-number polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.dash-good { color: rgb(var(--pos-rgb)); font-weight: 600; }
+.dash-poor { color: var(--red-text); font-weight: 600; }
+.dash-filter { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; max-width: 100%; font-size: calc(12.5px * var(--text-scale)); color: var(--ink-2); }
+.dash-filter input[type="number"], .dash-filter input[type="date"] { flex: 0 1 calc(125px * var(--text-scale)); min-width: 0; }
+.dash-filter-name { flex-basis: 100%; font-weight: 600; }
+.dash-filter select { width: auto; min-width: calc(150px * var(--text-scale)); max-width: 100%; }
+.dash-values { position: relative; padding: 6px 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+.dash-sql { max-height: 40vh; overflow: auto; white-space: pre-wrap; }
+.dash-values > summary { cursor: pointer; }
+.dash-values > div { position: absolute; top: 100%; left: 0; z-index: 30; display: grid; gap: 6px; width: calc(260px * var(--text-scale)); padding: 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); }
+.dash-values .dash-list { display: grid; gap: 4px; max-height: 240px; overflow-y: auto; }
+.dash-dialog { width: min(620px, 94vw); max-height: 90vh; overflow: auto; color: var(--ink); }
+.dash-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dash-dialog.wide { width: min(1100px, 94vw); }
+.dash-dialog form { display: grid; gap: 10px; }
+.dash-dialog textarea { width: 100%; min-height: 150px; padding: 8px; font: calc(13px * var(--text-scale)) var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+@media screen and (max-width: 1050px) {   /* the Format panel lies over the bottom of the window */
+  #dash-main.formatting { display: block; padding-bottom: 46vh; }
+  .dash-format { position: fixed; inset: auto 0 0 0; top: auto; z-index: 20; max-height: 44vh; box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25); }
+  .format-part > .group { grid-template-columns: repeat(auto-fill, minmax(calc(210px * var(--text-scale)), 1fr)); align-items: end; }
+}
+@media screen and (max-width: 800px) {   /* one tile under the other */
+  .dash-grid:not(.dash-paper) .dash-tile { grid-column: 1 / -1; }
+}
+@media print {   /* only the open dashboard, for "Save as PDF" */
+  body:has(#dashboard-panel:not([hidden])) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }   /* a dark theme's pale words need its dark ground */
+  body:has(#dashboard-panel:not([hidden])) :is(.masthead, .tabs, .dash-bar, #dash-note, .dash-filters button, .dash-menu, .dash-grip, .dash-resize, .dash-format) { display: none; }
+  .dash-tile { break-inside: avoid; }
+  #dash-main.formatting { display: block; }
+  .dash-box canvas { max-width: 100%; height: auto !important; }   /* paper is narrower than the window: keep the shape */
+}

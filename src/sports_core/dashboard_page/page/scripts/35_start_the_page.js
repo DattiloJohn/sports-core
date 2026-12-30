@@ -6,6 +6,7 @@ startAsk();
 renderControls();
 render();
 startBoard();
+startDashboard();
 startStructure();
 startLibrary();
 startCompare();

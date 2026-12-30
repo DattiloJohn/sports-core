@@ -53,10 +53,10 @@ function renderBoardList() {
 }
 
 function describeFilters(list) { return list.length ? ` · linked filters: ${describeBrush(list)}` : ""; }
-/** Every card of the board keeps the columns it drew, so together they stay within what the page can hold. */
-function admitCard(card, table, names) {
+/** The cards of a board keep the columns they drew, so together they stay within what the page can hold. */
+function admitCard(cards, card, table, names) {
   card.cells = new Map(names.map(n => [`${table.table}|${n}`, table.rows]));
-  const held = new Map([...board.cards.values()].flatMap(c => [...(c.cells || [])]));   // a column two cards draw is held once
+  const held = new Map([...cards.values()].flatMap(c => [...(c.cells || [])]));   // a column two cards draw is held once
   if ([...held.values()].reduce((sum, rows) => sum + rows, 0) <= CELL_BUDGET) return;
   card.cells = null;
   throw new ChartMessage("the other charts on the board already hold as many values as the page can. Hide one to show this.");
@@ -69,7 +69,7 @@ async function drawCard(card) {
     : [];
   const token_ = ++card.token, own = board.brushes.get(card.entry.name) || [];
   try {
-    const out = await drawSpec(spec, card.surf, { extraFilters: linked, admit: (held, names) => admitCard(card, held, names) });
+    const out = await drawSpec(spec, card.surf, { extraFilters: linked, admit: (held, names) => admitCard(board.cards, card, held, names) });
     if (token_ !== card.token) { if (card.removed) disposeSurface(card.surf); return; }   // a removed card's late chart is destroyed
     card.foot.innerHTML = `${esc(out.note || "")}${describeFilters(linked)}` + (own.length ? ` · brushed here: ${describeBrush(own)} <button type="button" class="link" data-clear>clear</button>` : "");
   } catch (e) {
@@ -107,14 +107,15 @@ function renderBoard() {
   $("board-grid").hidden = !shown.length;
   drawBoard();
 }
-function openChart(spec) {
+/** Puts a stored chart on the Explorer. False, with the reason given to ``tell``, when it cannot be drawn. */
+function openChart(spec, tell = boardNote) {
   if (!TABLES.has(spec.table) || !CHARTS[spec.chart]) {   // saved against a snapshot or a chart type this page no longer has
-    boardNote(`Cannot open this chart: ${TABLES.has(spec.table) ? `there is no “${esc(String(spec.chart))}” chart type` : `${esc(String(spec.table))} is not in this snapshot`}.`);
+    tell(`Cannot open this chart: ${TABLES.has(spec.table) ? `there is no “${esc(String(spec.chart))}” chart type` : `${esc(String(spec.table))} is not in this snapshot`}.`);
     return false;
   }
   const gone = missingColumns(spec);
   if (gone.length) {
-    boardNote(`Cannot open this chart: ${esc(String(gone[0]))} is no longer a column of ${esc(spec.table)}.`);
+    tell(`Cannot open this chart: ${esc(String(gone[0]))} is no longer a column of ${esc(spec.table)}.`);
     return false;
   }
   Object.assign(state, { filters: [] }, structuredClone(spec));

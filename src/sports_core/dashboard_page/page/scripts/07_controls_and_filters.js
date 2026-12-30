@@ -115,11 +115,13 @@ function renderControls() {
 
 // ---------------------------------------------------------------- filters
 function filterColumns() { return state.filters.map(f => f.column); }
+/** The values a text filter keeps: typed with commas between them, or a list when they were picked (a value may hold a comma). */
+const filterValues = f => (Array.isArray(f.values) ? f.values.map(String) : String(f.values ?? "").split(",").map(s => s.trim()).filter(Boolean));
 function rowMask(cols, n) {
   const active = state.filters.map(f => {
     const info = columnInfo(f.column), v = cols[f.column];
     if (info.role === "category") {
-      const set = new Set(String(f.values ?? "").split(",").map(s => s.trim()).filter(Boolean));
+      const set = new Set(filterValues(f));
       return set.size ? i => v[i] !== null && set.has(String(v[i])) : null;
     }
     const parse = x => x === "" || x === undefined || x === null ? null : info.role === "date" ? Date.parse(x + "T00:00:00Z") : Number(x);
@@ -138,7 +140,7 @@ function sqlWhere(extra = []) {
   for (const f of state.filters) {
     const info = columnInfo(f.column), c = q(f.column);
     if (info.role === "category") {
-      const vals = String(f.values ?? "").split(",").map(s => s.trim()).filter(Boolean);
+      const vals = filterValues(f);
       if (vals.length) parts.push(`CAST(${c} AS VARCHAR) IN (${vals.map(v => `'${v.replace(/'/g, "''")}'`).join(", ")})`);
     } else {
       const lit = x => info.role === "date" ? `DATE '${x}'` : Number(x);

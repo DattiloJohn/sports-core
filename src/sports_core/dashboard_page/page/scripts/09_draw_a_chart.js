@@ -95,6 +95,7 @@ async function drawChart() {
     $("chart-note").textContent = out.note || "";
     $("chart").setAttribute("aria-label", out.title);
     lastOut = out;
+    renderLook(out.auto);
     $("chart-notice").hidden = !out.notice; $("chart-notice").textContent = out.notice || "";
     showSql(out.sql, out.sqlExtra);
     $("dl-svg").hidden = surface.heat.hidden || !surface.heat.querySelector("svg.plot");
@@ -121,8 +122,7 @@ function showSql(sql, extra = []) {
   $("sql").dataset.main = sql;
 }
 
-function renderLegend(items) {
-  const el = $("legend");
+function renderLegend(items, el = $("legend")) {
   if (!items || items.length < 2) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false;
   el.innerHTML = items.map(([label, color]) => `<span><i style="background:${color}"></i>${esc(label)}</span>`).join("");

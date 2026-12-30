@@ -89,6 +89,43 @@ first lines say in plain words what each is for:
 | `scripts/` | what the page does; the numbers give the order in which the files are read |
 | `stability/` | the Stat stability page: two statistics side by side, how soon each can be trusted and how well it predicts any statistic of the next season |
 
+**Titles, axes and colors.** Under "Title, axes and colors" on the Explorer, or in the Format panel of a dashboard, a
+viewer can write a chart's title and axis titles, set where the axes start and end, choose how numbers are written, add a
+target line, and choose the colors, line and bar widths, point sizes, grid and font (`11a_titles_and_axes.js`). It is saved
+with the chart. The words are not used while other columns are on show, where they would be wrong, and return with their
+own columns; the colors and sizes stay. A range is offered on number and date axes; charts drawn as SVG
+(heatmap, violin, regression) have titles only.
+
+**Dashboard.** The Dashboard tab holds any number of dashboards, each with up to 40 tiles: charts, numbers (with a target
+and the change since the step before), texts and images.
+
+| File | Holds |
+|---|---|
+| `31a_dashboard_contents.js` | what a dashboard is made of and the rules for changing one |
+| `31b_dashboard_tiles.js` | drawing the tiles, the filters over them, clicks and drags on a chart |
+| `31c_dashboard_editing.js` | the buttons: add, change, move, undo, views, files, print |
+| `31d_format_panel.js` | the Format panel: the words, numbers, colors, sizes and spacing of a tile or of the whole dashboard |
+
+- **Format panel.** While editing, a click on a tile shows everything that can be changed on it; a click beside the tiles shows
+  the whole dashboard. What is chosen for the dashboard holds for all tiles, and a tile's own choice goes before it. A new
+  thing to style is one line in `TILE_STYLE`, `PAGE_STYLE` (`31a`) or `CHART_STYLE` (`11a`); its box, storage and check of
+  files follow from that line. A ready-made dashboard uses only what a viewer can also set.
+- A background the viewer chooses changes the automatic colors of the words on it, so that they stay readable.
+- Texts and numbers get taller when their words need it, on the page and on paper. An uploaded image is made smaller (900 pixels) and kept in the
+  dashboard.
+- A filter works on every tile whose table has a column of that name and kind; the other tiles say that they are not
+  filtered. The same goes for a click on a bar or a drag across a chart, which filters the other tiles.
+- A filter can have a name and take one value from a menu. A tile can leave out some of the filters, such as a league table
+  that shows every team; a click on its bars then chooses that team in the menu.
+- A project's settings can hold **ready-made dashboards** (`ready_dashboards`), which every viewer starts with. A viewer's
+  changes are kept as a copy, and "Put back the original" removes them.
+- While editing, a filter's value becomes the dashboard's own. Otherwise it lasts for the visit, and "Reset filters" goes
+  back to the dashboard's own.
+- Dashboards are saved where saved charts are: in `serve.py`'s file (`saved-dashboards`), or in the viewer's own browser
+  on a hosted page. "Save as a file" moves one to someone else.
+- There are no accounts, so no permissions, row-level security, audit log, emailed reports or alerts, or editing together.
+  Those need a server that knows who is asking.
+
 **Leaderboard.** `28b_leaderboard.js` draws one table, a row per player and a column per statistic, colored by percentile.
 A dashboard that wants it adds the tab and calls `leaderboard()` with a `source` saying where its cards are; the top of the
 file lists what a source holds.

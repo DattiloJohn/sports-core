@@ -34,7 +34,7 @@ function radialScale() {
     ticks: { color: muted, backdropColor: "transparent", font: { family: token("--mono"), size: chartPx(10) }, callback: v => fmt(v), maxTicksLimit: surface.box.clientWidth < 520 ? 3 : 6 } };
 }
 // labels drawn on the marks: percentages on slices, values on bars, names beside bubbles, big numbers in cards and gauges
-const halo = (ctx, text, x, y, width) => { ctx.lineWidth = 3; ctx.strokeStyle = token("--surface"); ctx.strokeText(text, x, y, width); ctx.fillStyle = token("--ink"); ctx.fillText(text, x, y, width); };
+const halo = (ctx, text, x, y, width, color = token("--ink"), edge = token("--surface")) => { ctx.lineWidth = 3; ctx.strokeStyle = edge; ctx.strokeText(text, x, y, width); ctx.fillStyle = color; ctx.fillText(text, x, y, width); };
 Chart.register({
   id: "markLabels",
   afterDatasetsDraw(c) {
@@ -60,7 +60,7 @@ Chart.register({
         const text = d.markLabels[i]; if (!text) return;
         const p = el.getCenterPoint ? el.getCenterPoint() : el, room = el.width > 0 && c.options.indexAxis !== "y" ? Math.max(1, el.width - 2) : undefined;
         if (room !== undefined && ctx.measureText(text).width > room * 1.5) return;   // a squeezed label cannot be read; the tooltip has the number
-        halo(ctx, text, p.x, p.y, room);
+        halo(ctx, text, p.x, p.y, room, d.labelColor, d.labelEdge);
       });
     });
     ctx.restore();

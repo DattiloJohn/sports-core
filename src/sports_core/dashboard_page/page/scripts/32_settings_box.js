@@ -33,7 +33,7 @@ function showSettings() {
 async function redrawForSettings(name) {
   if (name === "theme") return;   // the theme watcher above redraws
   await pageSettings.fontsLoaded();
-  render(); renderBoard();
+  render(); renderBoard(); redrawDashboard();
   for (const editor of sqlEditors.values()) editor.view.requestMeasure();
 }
 
