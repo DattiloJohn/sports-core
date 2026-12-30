@@ -89,6 +89,13 @@ first lines say in plain words what each is for:
 | `scripts/` | what the page does; the numbers give the order in which the files are read |
 | `stability/` | the Stat stability page: two statistics side by side, how soon each can be trusted and how well it predicts any statistic of the next season |
 
+**First theme.** A dashboard opened on this computer starts in GitHub Light; a published one starts in the theme its
+project built it with. A theme chosen in Settings stays in both.
+
+**Tooltips and defaults.** Every setting says what it means on hover, or when the keyboard reaches it (`help` beside each
+control). A box with nothing chosen shows the value in force: the theme's size or color, the drawn chart's line width
+and axis range, or the dashboard's own choice.
+
 **Titles, axes and colors.** Under "Title, axes and colors" on the Explorer, or in the Format panel of a dashboard, a
 viewer can write a chart's title and axis titles, set where the axes start and end, choose how numbers are written, add a
 target line, and choose the colors, line and bar widths, point sizes, grid and font (`11a_titles_and_axes.js`). It is saved
@@ -105,11 +112,24 @@ and the change since the step before), texts and images.
 | `31b_dashboard_tiles.js` | drawing the tiles, the filters over them, clicks and drags on a chart |
 | `31c_dashboard_editing.js` | the buttons: add, change, move, undo, views, files, print |
 | `31d_format_panel.js` | the Format panel: the words, numbers, colors, sizes and spacing of a tile or of the whole dashboard |
+| `31e_dashboard_on_the_tile.js` | typing on the page itself: the dashboard's name, titles, subtitles and texts |
 
-- **Format panel.** While editing, a click on a tile shows everything that can be changed on it; a click beside the tiles shows
-  the whole dashboard. What is chosen for the dashboard holds for all tiles, and a tile's own choice goes before it. A new
+- **Editing on the page.** While editing, the dashboard's name and purpose and a tile's title, subtitle and text are typed where
+  they stand (Enter keeps a title, Escape drops the change). The selected tile has buttons to duplicate or delete it and, on a
+  chart, to change its data. An empty dashboard shows a slot for each kind of tile.
+- **Format panel.** While editing, a click on a tile shows its settings on tabs, a setting to a row, with the ones changed
+  most on the first tab (which those are is `MAIN_BOXES` in `31d`); a click beside the tiles shows the whole dashboard. Lists of tables have a search box. What is chosen for the dashboard holds for all tiles, and a tile's own choice goes before it. A new
   thing to style is one line in `TILE_STYLE`, `PAGE_STYLE` (`31a`) or `CHART_STYLE` (`11a`); its box, storage and check of
   files follow from that line. A ready-made dashboard uses only what a viewer can also set.
+- **Table drill-down.** A Pivot tile with a column set under "A click opens a row into" opens the clicked row, broken
+  down by that column, up to two levels, with "Back up" under the table. A subtotal row opens its first row column; the
+  total row does not open. It works once editing is done.
+- **Under a row of a Rows table.** A click or Enter on a row lists what the project's `row_details` setting names for
+  that table, such as who played in a game, in a box over the page. Each listed table is matched on the columns it names and
+  must be sorted by the first of them: only that stretch of its rows is read (`readRows`), so it can hold millions.
+- **Table formatting.** The Table tab of a table tile sets the text size, row height, stripes, row lines and colors. A
+  Rows tile also sets how each of its first 20 numeric columns is written (`formats` on the tile). A Pivot tile sets how its
+  numbers are written, shading and hiding the total rows. Both can write column names as words. The Explorer's tables are not affected.
 - A background the viewer chooses changes the automatic colors of the words on it, so that they stay readable.
 - Texts and numbers get taller when their words need it, on the page and on paper. An uploaded image is made smaller (900 pixels) and kept in the
   dashboard.

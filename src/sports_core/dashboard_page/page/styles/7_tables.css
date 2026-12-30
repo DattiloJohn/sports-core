@@ -1,24 +1,35 @@
 /* Tables, the box of help text under the mouse, and the list of columns. */
 .table-wrap { overflow: auto; border: 1px solid var(--table-line, var(--rule)); border-radius: 8px; color: var(--table-ink, inherit); background: var(--table-ground, var(--surface)); max-height: 560px; }
-table.data { border-collapse: collapse; width: 100%; font-size: calc(12.5px * var(--text-scale)); font-variant-numeric: tabular-nums; }
-table.data th, table.data td { padding: 5px 8px; border-bottom: 1px solid var(--table-line, var(--grid)); text-align: left; white-space: nowrap; }
-table.data th { position: sticky; top: 0; background: var(--table-head, var(--wash)); font-weight: 600; font-size: calc(12px * var(--text-scale)); color: var(--table-head-ink, var(--ink-2)); z-index: 1; }
+table.data { border-collapse: collapse; width: 100%; font-size: var(--table-size, calc(12.5px * var(--text-scale))); font-variant-numeric: tabular-nums; }
+table.data th, table.data td { padding: 5px 8px; border-bottom: 1px solid var(--table-rows-line, var(--table-line, var(--grid))); text-align: left; white-space: nowrap; }
+table.data th { position: sticky; top: 0; background: var(--table-head, var(--wash)); font-weight: 600; font-size: var(--table-size, calc(12px * var(--text-scale))); color: var(--table-head-ink, var(--ink-2)); z-index: 1; }
 table.data td.num, table.data th.num { text-align: right; }
 table.heat td.cell { text-align: center; color: var(--ink); min-width: 52px; }
 table.heat th.rowh { position: sticky; left: 0; background: var(--wash); z-index: 2; }
 .grid {
   position: relative; overflow: auto; height: min(560px, 70vh); border: 1px solid var(--table-line, var(--rule)); border-radius: 8px;
-  background: var(--table-ground, var(--surface)); font-size: calc(12.5px * var(--text-scale)); font-variant-numeric: tabular-nums;
+  background: var(--table-ground, var(--surface)); font-size: var(--table-size, calc(12.5px * var(--text-scale))); font-variant-numeric: tabular-nums;
 }
 .grid:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.grid-head { position: sticky; top: 0; height: calc(30px * var(--text-scale)); z-index: 2; background: var(--table-head, var(--wash)); border-bottom: 1px solid var(--table-line, var(--rule)); }
+.grid-head { position: sticky; top: 0; height: max(calc(30px * var(--text-scale)), calc(2.4 * var(--table-size, 0px))); z-index: 2; background: var(--table-head, var(--wash)); border-bottom: 1px solid var(--table-line, var(--rule)); }
 .grid-body { position: relative; }
 .gc {
   position: absolute; height: var(--grid-row); line-height: var(--grid-row); padding: 0 8px; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; border-bottom: 1px solid var(--table-line, var(--grid)); color: var(--table-ink, var(--ink));
+  white-space: nowrap; border-bottom: 1px solid var(--table-rows-line, var(--table-line, var(--grid))); color: var(--table-ink, var(--ink));
 }
-.gc.gh { height: calc(30px * var(--text-scale)); line-height: calc(30px * var(--text-scale)); font-weight: 600; font-size: calc(12px * var(--text-scale)); color: var(--table-head-ink, var(--ink-2)); border-bottom: 0; }
+.gc.gh { height: max(calc(30px * var(--text-scale)), calc(2.4 * var(--table-size, 0px))); line-height: max(calc(30px * var(--text-scale)), calc(2.4 * var(--table-size, 0px))); font-weight: 600; font-size: var(--table-size, calc(12px * var(--text-scale))); color: var(--table-head-ink, var(--ink-2)); border-bottom: 0; }
 .gc.num { text-align: right; }
+/* what a dashboard tile may choose for its table */
+[data-striped] :is(.gc.odd, table.data tbody tr:nth-child(even) td:not(.cell)) { background: var(--table-stripe, var(--wash)); }
+[data-rows="compact"] table.data :is(th, td) { padding-block: 2px; }
+[data-rows="roomy"] table.data :is(th, td) { padding-block: 10px; }
+table.pivot :is(tr.subtotal, tr.grand) { display: var(--table-totals, table-row); }
+.opens :is(tr[data-keys], .gc[data-row]) { cursor: pointer; }
+.opens .gc.gc.lit { background: var(--table-head, var(--wash)); }   /* over a stripe */
+.opens .gc:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.busy.opens .gc { cursor: progress; }
+.opens tr[data-keys]:is(:hover, :focus-visible) td:not(.cell) { background: var(--table-head, var(--wash)); }
+.opens tr[data-keys]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .scale { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--text-scale)); color: var(--muted); margin-top: 8px; }
 .scale .bar { height: 8px; width: 160px; border-radius: 4px; border: 1px solid var(--rule); }
 pre.sql { margin: 8px 0 0; padding: 10px 12px; background: var(--wash); border-radius: 6px; overflow-x: auto; white-space: pre; color: var(--ink); }
@@ -26,7 +37,7 @@ details.card > summary { cursor: pointer; font: 600 calc(14px * var(--text-scale
 .muted { color: var(--muted); }
 .card p, .def, .scale { overflow-wrap: anywhere; }
 .def { font-size: calc(12px * var(--text-scale)); line-height: 1.4; color: var(--muted); }
-[data-col] { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
+[data-col], .tip { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
 #tip {
   position: fixed; z-index: 50; max-width: min(360px, calc(100vw - 16px)); padding: 8px 10px;
   background: var(--surface); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px;

@@ -3,8 +3,10 @@
 window.pageSettings = (() => {
   const page = document.documentElement.dataset;
   const KEY = `${page.dashboard}-settings-v1`;
+  // opened on this computer, a dashboard starts in GitHub Light; a published one in the theme it was built with
+  const LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(window.location?.hostname);
   // the first themes of each earlier look of this dashboard: "system ember,parchment" is two looks
-  const PAST_FIRST_THEMES = page.pastFirstThemes ? page.pastFirstThemes.split(",") : [];
+  const PAST_FIRST_THEMES = [...(page.pastFirstThemes ? page.pastFirstThemes.split(",") : []), ...(LOCAL ? [page.firstTheme] : [])];
   /* Each option is [name shown, CSS value, Google Fonts family to load]. The page always loads IBM Plex and Archivo; a
      Google font is loaded only when it is chosen, and fonts without one are those a computer already has. */
   const SANS = {
@@ -92,7 +94,7 @@ window.pageSettings = (() => {
         sourcecode: ["Source Code Pro", '"Source Code Pro", Menlo, monospace', "Source+Code+Pro:wght@400;500;600;700"],
       } },
     size: { label: "Text size (%)", variable: "--text-scale", fallback: Number(page.firstTextSize), number: SIZE },
-    theme: { label: "Theme", fallback: page.firstTheme,
+    theme: { label: "Theme", fallback: LOCAL ? "github-light" : page.firstTheme,
       options: { system: ["Match the computer", ""], light: ["Light", "light"], dark: ["Dark", "dark"],
         ...Object.fromEntries(Object.entries(THEMES).map(([id, [name]]) => [id, [name, id]])) } },
   };

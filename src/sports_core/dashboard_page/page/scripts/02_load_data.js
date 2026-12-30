@@ -91,6 +91,20 @@ function normalise(v, role, zoned = false) {
   return v;
 }
 
+/** The rows from `start` up to `end` of a table kept in one file: a few rows of a very large table, without holding it all. */
+async function readRows(meta, names, start, end) {
+  const [{ file, bytes, range_read }] = fileParts(meta);
+  const out = Object.fromEntries(names.map(name => [name, new Array(end - start).fill(null)]));
+  await parquetRead({
+    file: range_read ? await rangeBuffer(file, bytes) : await fileBuffer(file), columns: names, rowStart: start, rowEnd: end, compressors: COMPRESSORS,
+    onChunk: ({ columnName, columnData, rowStart }) => {
+      const { role, type } = meta.columns.find(c => c.name === columnName);
+      for (let at = Math.max(start, rowStart); at < Math.min(end, rowStart + columnData.length); at++) out[columnName][at - start] = normalise(columnData[at - rowStart], role, isZoned(type));
+    },
+  });
+  return out;
+}
+
 async function loadColumns(meta, names) {
   if (meta.spec) return loadModelColumns(meta, names);
   const key = n => `${meta.table}|${n}`;

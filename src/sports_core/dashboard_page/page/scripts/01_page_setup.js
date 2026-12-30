@@ -18,6 +18,9 @@ const SETTINGS = {
   first_query: "",
   ready_dashboards: () => [],   // dashboards every viewer starts with: readyDashboard() in 31c_dashboard_editing.js says what one holds
   suggested_charts: {},     // { "gold.games": [{ label, chart, fields, opts }] }, offered before the page's own suggestions
+  // what a click on a row of a dashboard's Rows table lists: { "gold.games": [{ title, table, match: [], columns: [[column, heading, format]] }] }.
+  // The listed table holds its rows sorted by the first column of `match`; `format` is one of NUMBER_FORMATS, or left out.
+  row_details: {},
   // notes and colors on charts
   season_notes: [],         // [{ season, label, date }]: dotted lines; "date" is the day it began, for charts with dates along the bottom
   season_notes_name: "season notes",

@@ -10,87 +10,96 @@ const IMAGE_SOURCE = /^(https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/;
 // `at` says which parts of a tile (or of the page) a value goes to, "" being the whole; `css` the property it sets, in `unit`:
 // "text" grows with the page's text size. `rules` are what a tick does. Without `css` or `rules`, the drawing reads the value.
 const DASH_WORDS = ".dash-top, #dash-filters, #dash-grid";   // the dashboard without the panel beside it
-const ALIGNMENTS = [["", "Automatic"], ["left", "Left"], ["center", "Center"], ["right", "Right"]];
-const WEIGHTS = [["", "Automatic"], ["400", "Regular"], ["500", "Medium"], ["600", "Semibold"], ["700", "Bold"]];
+const ALIGNMENTS = [["", "Default"], ["left", "Left"], ["center", "Center"], ["right", "Right"]];
+const WEIGHTS = [["", "Default"], ["400", "Regular"], ["500", "Medium"], ["600", "Semibold"], ["700", "Bold"]];
 const ARROWS = { triangles: ["▲", "▼"], arrows: ["↑", "↓"], slanted: ["↗", "↘"], outlines: ["△", "▽"], double: ["⇈", "⇊"], none: ["", ""] };
 const TILE_STYLE = {
   Card: [
-    { key: "bg", label: "Background", kind: "color", auto: "--surface", at: "", css: "background" },
-    { key: "edge", label: "Border", kind: "color", auto: "--rule", at: "", css: "border-color" },
-    { key: "edgeWidth", label: "Border width", kind: "number", min: 0, max: 12, at: "", css: "border-width", unit: "px" },
-    { key: "corner", label: "Corner rounding", kind: "number", min: 0, max: 60, at: "", css: "border-radius", unit: "px" },
-    { key: "pad", label: "Space inside", kind: "number", min: 0, max: 80, at: "", css: "padding", unit: "px" },
-    { key: "shadow", label: "Shadow", kind: "select", options: [["", "Automatic"], ["none", "None"], ["0 2px 8px rgba(0, 0, 0, 0.18)", "Soft"], ["0 10px 30px rgba(0, 0, 0, 0.35)", "Strong"]], at: "", css: "box-shadow" },
-    { key: "bare", label: "No card: only what is on it", kind: "check", not: "text", at: "", rules: { background: "none", "border-color": "transparent", "box-shadow": "none" } },
+    { key: "bg", help: "The fill color of the tile.", label: "Background", kind: "color", auto: "--surface", at: "", css: "background" },
+    { key: "edge", help: "The color of the tile’s border.", label: "Border color", kind: "color", auto: "--rule", at: "", css: "border-color" },
+    { key: "edgeWidth", help: "Border thickness in pixels, 0 to 12. 0 removes the border.", label: "Border width", kind: "number", min: 0, max: 12, at: "", css: "border-width", unit: "px" },
+    { key: "corner", help: "How rounded the tile’s corners are, in pixels, 0 to 60. 0 is square.", label: "Corner rounding", kind: "number", min: 0, max: 60, at: "", css: "border-radius", unit: "px" },
+    { key: "pad", help: "Space between the tile’s edge and its content, in pixels, 0 to 80.", label: "Space inside", kind: "number", min: 0, max: 80, at: "", css: "padding", unit: "px" },
+    { key: "shadow", help: "The shadow that lifts the tile off the page.", label: "Shadow", kind: "select", options: [["", "Default"], ["none", "None"], ["0 2px 8px rgba(0, 0, 0, 0.18)", "Soft"], ["0 10px 30px rgba(0, 0, 0, 0.35)", "Strong"]], at: "", css: "box-shadow" },
+    { key: "bare", help: "Removes the background, border and shadow, leaving only the content.", label: "No card: only what is on it", kind: "check", not: "text", at: "", rules: { background: "none", "border-color": "transparent", "box-shadow": "none" } },
   ],
   "Title and subtitle": [
-    { key: "align", label: "Words are set", kind: "select", options: ALIGNMENTS, at: ".dash-words, .dash-number, .dash-text", css: "text-align" },
-    { key: "titleSize", label: "Title size", kind: "number", min: 8, max: 96, at: ".dash-head h3, .dash-text h2", css: "font-size", unit: "text" },
-    { key: "titleColor", label: "Title", kind: "color", auto: "--ink", at: ".dash-head h3, .dash-text h2, .dash-text h4", css: "color" },
-    { key: "titleWeight", label: "Title weight", kind: "select", options: WEIGHTS, at: ".dash-head h3, .dash-text h2, .dash-text h4", css: "font-weight" },
-    { key: "noTitle", label: "Hide the title", kind: "check", not: "text", at: ".dash-head h3", rules: { display: "none" } },
-    { key: "subSize", label: "Subtitle size", kind: "number", not: "text", min: 8, max: 60, at: ".dash-about", css: "font-size", unit: "text" },
-    { key: "subColor", label: "Subtitle", kind: "color", not: "text", auto: "--muted", at: ".dash-about", css: "color" },
-    { key: "footColor", label: "Small line at the bottom", kind: "color", not: "text", auto: "--muted", at: ".dash-foot, .dash-change, .legend, .dash-menu > summary", css: "color" },
-    { key: "noFoot", label: "Hide the small line at the bottom", kind: "check", not: "text image" },
+    { key: "align", help: "Places the title, number or text at the left, center or right of the tile.", label: "Alignment", kind: "select", options: ALIGNMENTS, at: ".dash-words, .dash-number, .dash-text", css: "text-align" },
+    { key: "titleSize", help: "Title size in pixels at 100% text size, 8 to 96.", label: "Title size", kind: "number", min: 8, max: 96, at: ".dash-head h3, .dash-text h2", css: "font-size", unit: "text" },
+    { key: "titleColor", help: "The color of the tile’s title.", label: "Title color", kind: "color", auto: "--ink", at: ".dash-head h3, .dash-text h2, .dash-text h4", css: "color" },
+    { key: "titleWeight", help: "How heavy the title’s letters are.", label: "Title weight", kind: "select", options: WEIGHTS, at: ".dash-head h3, .dash-text h2, .dash-text h4", css: "font-weight" },
+    { key: "noTitle", help: "Removes the title from the tile.", label: "Hide the title", kind: "check", not: "text", at: ".dash-head h3", rules: { display: "none" } },
+    { key: "subSize", help: "Subtitle size in pixels at 100% text size, 8 to 60.", label: "Subtitle size", kind: "number", not: "text", min: 8, max: 60, at: ".dash-about", css: "font-size", unit: "text" },
+    { key: "subColor", help: "The color of the line under the title.", label: "Subtitle color", kind: "color", not: "text", auto: "--muted", at: ".dash-about", css: "color" },
+    { key: "footColor", help: "The color of the row count, legend and notes at the bottom of the tile.", label: "Bottom line color", kind: "color", not: "text", auto: "--muted", at: ".dash-foot, .dash-change, .legend, .dash-menu > summary", css: "color" },
+    { key: "noFoot", help: "Hides the row count and notes. Warnings about the data still show.", label: "Hide the small line at the bottom", kind: "check", not: "text image" },
   ],
   "Number and arrow": [
-    { key: "valueSize", label: "Number size", kind: "number", min: 10, max: 160, at: ".dash-number > b", css: "font-size", unit: "text" },
-    { key: "valueColor", label: "Number", kind: "color", auto: "--ink", at: ".dash-number > b:not([class])", css: "color" },
-    { key: "valueByTarget", label: "Color the number by its target", kind: "check" },
-    { key: "good", label: "Arrow and change when better", kind: "color", auto: "--pos-rgb", at: ".dash-good", css: "color" },
-    { key: "bad", label: "Arrow and change when worse", kind: "color", auto: "--red-text", at: ".dash-poor", css: "color" },
-    { key: "same", label: "When nothing changed", kind: "color", auto: "--muted", at: ".dash-same", css: "color" },
-    { key: "arrows", label: "Arrow shape", kind: "select", options: [["", "▲ ▼"], ...Object.entries(ARROWS).slice(1).map(([key, pair]) => [key, pair.join(" ").trim() || "No arrow"])] },
-    { key: "changeSize", label: "Size of the change", kind: "number", min: 8, max: 60, at: ".dash-change", css: "font-size", unit: "text" },
-    { key: "versus", label: "Word before the earlier value", kind: "text", hint: "vs" },
-    { key: "noBefore", label: "Hide the earlier value", kind: "check" },
-    { key: "noChange", label: "Hide the change", kind: "check" },
-    { key: "trend", label: "Small trend", kind: "select", options: [["", "Line and area"], ["line", "Line"], ["bars", "Bars"], ["none", "None"]] },
-    { key: "trendColor", label: "Small trend color", kind: "color", auto: "--single", at: ".dash-number svg", css: "color" },
+    { key: "valueSize", help: "Size of the main number in pixels at 100% text size, 10 to 160.", label: "Number size", kind: "number", min: 10, max: 160, at: ".dash-number > b", css: "font-size", unit: "text" },
+    { key: "valueColor", help: "The color of the main number.", label: "Number color", kind: "color", auto: "--ink", at: ".dash-number > b:not([class])", css: "color" },
+    { key: "valueByTarget", help: "Colors the number by whether it meets the target.", label: "Color the number by its target", kind: "check" },
+    { key: "good", help: "The color of the arrow and change when the value moved the better way.", label: "Arrow and change when better", kind: "color", auto: "--pos-rgb", at: ".dash-good", css: "color" },
+    { key: "bad", help: "The color of the arrow and change when the value moved the worse way.", label: "Arrow and change when worse", kind: "color", auto: "--red-text", at: ".dash-poor", css: "color" },
+    { key: "same", help: "The color of the change line when the value did not move.", label: "When nothing changed", kind: "color", auto: "--muted", at: ".dash-same", css: "color" },
+    { key: "arrows", help: "The symbols that mark a rise or a fall.", label: "Arrow shape", kind: "select", options: [["", "▲ ▼"], ...Object.entries(ARROWS).slice(1).map(([key, pair]) => [key, pair.join(" ").trim() || "No arrow"])] },
+    { key: "changeSize", help: "Text size of the change line in pixels at 100% text size, 8 to 60.", label: "Size of the change", kind: "number", min: 8, max: 60, at: ".dash-change", css: "font-size", unit: "text" },
+    { key: "versus", help: "The word between the change and the earlier period.", label: "Word before the earlier value", kind: "text", hint: "vs" },
+    { key: "noBefore", help: "Hides the earlier period’s value in brackets.", label: "Hide the earlier value", kind: "check" },
+    { key: "noChange", help: "Hides the arrow and the change.", label: "Hide the change", kind: "check" },
+    { key: "trend", help: "The small chart of earlier periods under the number. It needs at least three periods.", label: "Small trend", kind: "select", options: [["", "Line and area"], ["line", "Line"], ["bars", "Bars"], ["none", "None"]] },
+    { key: "trendColor", help: "The color of the small trend chart.", label: "Small trend color", kind: "color", auto: "--single", at: ".dash-number svg", css: "color" },
   ],
   Table: [
-    { key: "cellBg", label: "Rows", kind: "color", auto: "--surface", at: "", css: "--table-ground" },
-    { key: "cellColor", label: "Words in the rows", kind: "color", auto: "--ink", at: "", css: "--table-ink" },
-    { key: "headBg", label: "Column names: background", kind: "color", auto: "--wash", at: "", css: "--table-head" },
-    { key: "headWords", label: "Column names", kind: "color", auto: "--ink-2", at: "", css: "--table-head-ink" },
-    { key: "tableLine", label: "Lines", kind: "color", auto: "--rule", at: "", css: "--table-line" },
+    { key: "cellBg", help: "The background color of the table’s rows.", label: "Row background", kind: "color", auto: "--surface", at: "", css: "--table-ground" },
+    { key: "cellColor", help: "The text color in the table’s rows.", label: "Row text color", kind: "color", auto: "--ink", at: "", css: "--table-ink" },
+    { key: "headBg", help: "The background color behind the column names.", label: "Header background", kind: "color", auto: "--wash", at: "", css: "--table-head" },
+    { key: "headWords", help: "The text color of the column names.", label: "Header text color", kind: "color", auto: "--ink-2", at: "", css: "--table-head-ink" },
+    { key: "tableLine", help: "The color of the lines between cells.", label: "Cell line color", kind: "color", auto: "--rule", at: "", css: "--table-line" },
+    { key: "tableSize", help: "Text size in the table in pixels at 100% text size, 8 to 40.", label: "Table text size", kind: "number", min: 8, max: 40, at: "", css: "--table-size", unit: "text" },
+    { key: "rowSpace", help: "How much room each row has.", label: "Row height", kind: "select", options: [["", "Default"], ["standard", "Standard"], ["compact", "Compact"], ["roomy", "Roomy"]] },
+    { key: "stripes", help: "Shades every other row, so that long rows are easier to follow.", label: "Stripe every other row", kind: "check", only: "table pivot" },
+    { key: "stripeBg", help: "The color of the shaded rows.", label: "Stripe color", kind: "color", only: "table pivot", auto: "--wash", at: "", css: "--table-stripe" },
+    { key: "noLines", help: "Removes the lines between rows.", label: "Hide the row lines", kind: "check", at: "", rules: { "--table-rows-line": "transparent" } },
+    { key: "plainHeads", help: "Writes column names as words: runs_scored becomes Runs scored.", label: "Column names in plain words", kind: "check", only: "table pivot" },
+    { key: "noTotals", help: "Hides the subtotal rows and the All rows line. The All column stays.", label: "Hide the total rows", kind: "check", only: "pivot", at: "", rules: { "--table-totals": "none" } },
   ],
   Words: [
-    { key: "textSize", label: "Text size", kind: "number", min: 8, max: 72, at: ".dash-text p", css: "font-size", unit: "text" },
-    { key: "textColor", label: "Text", kind: "color", auto: "--ink-2", at: ".dash-text p", css: "color" },
-    { key: "valign", label: "Place in the tile", kind: "select", options: [["", "Bottom"], ["center", "Middle"], ["flex-start", "Top"]], at: ".dash-body", css: "justify-content" },
+    { key: "textSize", help: "Body text size in pixels at 100% text size, 8 to 72.", label: "Text size", kind: "number", min: 8, max: 72, at: ".dash-text p", css: "font-size", unit: "text" },
+    { key: "textColor", help: "The color of the body text.", label: "Text color", kind: "color", auto: "--ink-2", at: ".dash-text p", css: "color" },
+    { key: "valign", help: "Where the text sits in the tile: top, middle or bottom.", label: "Place in the tile", kind: "select", options: [["", "Bottom"], ["center", "Middle"], ["flex-start", "Top"]], at: ".dash-body", css: "justify-content" },
   ],
 };
 // `not` names the kinds of tile that lack what a line is about.
 /** Which parts of TILE_STYLE each kind of tile has. */
 const STYLED_PARTS = { chart: ["Title and subtitle", "Table", "Card"], number: ["Number and arrow", "Title and subtitle", "Card"], text: ["Words", "Title and subtitle", "Card"], image: ["Title and subtitle", "Card"] };
 const TABLE_CHARTS = new Set(["table", "pivot", "corr"]);
+/** The height of a row in the Rows table where the tile does not choose the standard one, in pixels. */
+const ROW_SPACE = { compact: 22, roomy: 34 };
 /** The boxes a tile has: [part, its lines]. */
-const styledParts = tile => STYLED_PARTS[tile.kind].filter(part => part !== "Table" || TABLE_CHARTS.has(tile.spec?.chart)).map(part => [part, TILE_STYLE[part].filter(c => !c.not?.includes(tile.kind) && (c.key !== "valueByTarget" || tile.target !== ""))]);
+const styledParts = tile => STYLED_PARTS[tile.kind].filter(part => part !== "Table" || TABLE_CHARTS.has(tile.spec?.chart)).map(part => [part, TILE_STYLE[part].filter(c => !c.not?.includes(tile.kind) && (!c.only || c.only.split(" ").includes(tile.spec?.chart)) && (c.key !== "valueByTarget" || tile.target !== ""))]);
 const PAGE_STYLE = {
   "Colors and fonts": [
-    { key: "pageBg", label: "Page behind the tiles", kind: "color", auto: "--surface", at: "#dash-page", css: "background" },
-    { key: "wordFont", label: "Font", kind: "select", options: pageSettings.fontOptions, at: DASH_WORDS, css: "--body", font: true },
-    { key: "titleFont", label: "Font of the titles", kind: "select", options: pageSettings.fontOptions, at: DASH_WORDS, css: "--display", font: true },
+    { key: "pageBg", help: "The background color of the area behind all tiles.", label: "Page behind the tiles", kind: "color", auto: "--surface", at: "#dash-page", css: "background" },
+    { key: "wordFont", help: "The font for text across this dashboard.", label: "Font", kind: "select", options: pageSettings.fontOptions, at: DASH_WORDS, css: "--body", font: true },
+    { key: "titleFont", help: "The font for titles across this dashboard.", label: "Font of the titles", kind: "select", options: pageSettings.fontOptions, at: DASH_WORDS, css: "--display", font: true },
   ],
   Spacing: [
-    { key: "gap", label: "Space between tiles", kind: "number", min: 0, max: 80 },
-    { key: "rowHeight", label: "Height of one row", kind: "number", min: 30, max: 240 },
-    { key: "headSpace", label: "Space around the title", kind: "number", min: 0, max: 120, at: ".dash-top", css: "margin-block", unit: "px" },
+    { key: "gap", help: "Space between neighboring tiles, in pixels, 0 to 80.", label: "Space between tiles", kind: "number", min: 0, max: 80 },
+    { key: "rowHeight", help: "Height of one grid row in pixels, 30 to 240. Tile heights are counted in these rows.", label: "Height of one row", kind: "number", min: 30, max: 240 },
+    { key: "headSpace", help: "Space above and below the dashboard’s title, in pixels, 0 to 120.", label: "Space around the title", kind: "number", min: 0, max: 120, at: ".dash-top", css: "margin-block", unit: "px" },
   ],
   "Title and purpose": [
-    { key: "headAlign", label: "Words are set", kind: "select", options: ALIGNMENTS, at: ".dash-top", css: "--dash-side" },
-    { key: "headSize", label: "Title size", kind: "number", min: 10, max: 120, at: ".dash-name", css: "font-size", unit: "text" },
-    { key: "headColor", label: "Title", kind: "color", auto: "--ink", at: ".dash-name", css: "color" },
-    { key: "aboutSize", label: "Purpose size", kind: "number", min: 8, max: 60, at: "#dash-about", css: "font-size", unit: "text" },
-    { key: "aboutColor", label: "Purpose", kind: "color", auto: "--ink-2", at: "#dash-about", css: "color" },
-    { key: "noHead", label: "Hide both", kind: "check", at: ".dash-top", rules: { display: "none" } },
+    { key: "headAlign", help: "Places the dashboard’s title and purpose at the left, center or right.", label: "Alignment", kind: "select", options: ALIGNMENTS, at: ".dash-top", css: "--dash-side" },
+    { key: "headSize", help: "Dashboard title size in pixels at 100% text size, 10 to 120.", label: "Title size", kind: "number", min: 10, max: 120, at: ".dash-name", css: "font-size", unit: "text" },
+    { key: "headColor", help: "The color of the dashboard’s title.", label: "Title color", kind: "color", auto: "--ink", at: ".dash-name", css: "color" },
+    { key: "aboutSize", help: "Size of the purpose line in pixels at 100% text size, 8 to 60.", label: "Purpose size", kind: "number", min: 8, max: 60, at: "#dash-about", css: "font-size", unit: "text" },
+    { key: "aboutColor", help: "The color of the purpose line.", label: "Purpose color", kind: "color", auto: "--ink-2", at: "#dash-about", css: "color" },
+    { key: "noHead", help: "Hides the dashboard’s title and purpose.", label: "Hide both", kind: "check", at: ".dash-top", rules: { display: "none" } },
   ],
   "Filter bar": [
-    { key: "filterBg", label: "Background", kind: "color", auto: "--wash", at: ".dash-filters", css: "background" },
-    { key: "filterColor", label: "Names", kind: "color", auto: "--ink-2", at: ".dash-filter-name", css: "color" },
-    { key: "filterCorner", label: "Corner rounding", kind: "number", min: 0, max: 60, at: ".dash-filters", css: "border-radius", unit: "px" },
+    { key: "filterBg", help: "The background color of the filter bar.", label: "Background", kind: "color", auto: "--wash", at: ".dash-filters", css: "background" },
+    { key: "filterColor", help: "The color of the filter names.", label: "Filter name color", kind: "color", auto: "--ink-2", at: ".dash-filter-name", css: "color" },
+    { key: "filterCorner", help: "How rounded the filter bar’s corners are, in pixels, 0 to 60.", label: "Corner rounding", kind: "number", min: 0, max: 60, at: ".dash-filters", css: "border-radius", unit: "px" },
   ],
 };
 const TILE_CONTROLS = Object.values(TILE_STYLE).flat(), PAGE_CONTROLS = Object.values(PAGE_STYLE).flat(), DASHBOARD_CONTROLS = [...PAGE_CONTROLS, ...TILE_CONTROLS, ...CHART_STYLE];
@@ -108,6 +117,20 @@ function inkOn(ground) {
   const { ink, soft, grid, good, bad } = paletteOn(ground);
   return { titleColor: ink, valueColor: ink, headColor: ink, labelColor: ink, subColor: soft, footColor: soft, textColor: soft, same: soft, aboutColor: soft, axisColor: soft, targetColor: soft, gridColor: grid, labelEdge: ground, good, bad };
 }
+/** Words and lines of a table on a background the viewer chose. */
+const tableInk = ({ cellBg, headBg }) => ({ ...(cellBg ? { cellColor: paletteOn(cellBg).ink, tableLine: paletteOn(cellBg).grid, stripeBg: paletteOn(cellBg).wash } : {}), ...(headBg ? { headWords: paletteOn(headBg).ink } : {}) });
+/** The colors a table takes from a background behind it, where it has none of its own. */
+function tableColors(ground) {
+  if (!ground) return {};
+  const { ink, soft, grid, wash } = paletteOn(ground);
+  return { cellBg: ground, cellColor: ink, headBg: wash, headWords: soft, tableLine: grid, stripeBg: wash };
+}
+/** The background chosen for every card, or the page's where the cards are taken away. */
+const sharedGround = style => (style.bare ? style.pageBg : style.bg);
+/** The colors the page picks for the dashboard's own words on a background the viewer chose. */
+const pageInk = style => ({ ...cleanStyle(inkOn(style.pageBg), PAGE_CONTROLS), ...(style.filterBg ? { filterColor: inkOn(style.filterBg).titleColor } : {}) });
+/** The same for what every tile holds. */
+const cardInk = style => ({ ...cleanStyle(inkOn(sharedGround(style)), TILE_CONTROLS), ...tableColors(sharedGround(style)), ...tableInk(style) });
 /** The chosen color behind a tile: its card's, or the page's where it has no card. */
 function groundOf(tile, page) {
   const { bg, bare } = { ...underStyle(page, tile.kind), ...cleanStyle(tile.style, TILE_CONTROLS) };
@@ -120,9 +143,8 @@ function themeOn(ground) {
   return { "--surface": ground, "--ink": ink, "--ink-2": soft, "--muted": soft, "--rule": grid, "--grid": grid, "--wash": wash, "--accent": good };
 }
 function tileStyle(tile, page) {
-  const chosen = { ...underStyle(page, tile.kind), ...cleanStyle(tile.style, TILE_CONTROLS) }, { cellBg, headBg } = chosen;
-  const table = { ...(cellBg ? { cellColor: paletteOn(cellBg).ink, tableLine: paletteOn(cellBg).grid } : {}), ...(headBg ? { headWords: paletteOn(headBg).ink } : {}) };
-  return { ...cleanStyle(inkOn(groundOf(tile, page)), TILE_CONTROLS), ...table, ...chosen };
+  const chosen = { ...underStyle(page, tile.kind), ...cleanStyle(tile.style, TILE_CONTROLS) };
+  return { ...cleanStyle(inkOn(groundOf(tile, page)), TILE_CONTROLS), ...tableInk(chosen), ...chosen };
 }
 
 const newTileId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -162,6 +184,7 @@ function cleanTile(raw) {
   if (!isObject(spec) || typeof spec.table !== "string" || typeof spec.chart !== "string" || !isObject(spec.fields)) return null;
   tile.spec = { table: spec.table, chart: spec.chart, fields: { group: [], ...spec.fields }, filters: (Array.isArray(spec.filters) ? spec.filters : []).filter(f => typeof f?.column === "string"), opts: isObject(spec.opts) ? spec.opts : {} };
   if (Array.isArray(raw.drill)) tile.drill = raw.drill.filter(name => typeof name === "string");
+  if (isObject(raw.formats)) tile.formats = Object.fromEntries(Object.entries(raw.formats).filter(([, format]) => format !== "auto" && Object.hasOwn(NUMBER_FORMATS, format)));
   return tile;
 }
 /** A dashboard from a file. An error says why it is not one. */
@@ -223,8 +246,10 @@ const meetsTarget = (value, { target, better }) => (target === "" || target === 
 
 /** The grid is made of rows this many pixels tall, so that a tile can be as tall as its words need. */
 const FINE_ROW = 4;
+/** The height of a row and the space between tiles where the dashboard chooses none, in pixels. */
+const ROW_HEIGHT = 76, TILE_GAP = 12;
 /** One row and the space under it, in fine rows. */
-const rowSteps = (style, scale) => Math.max(1, Math.round(((style?.rowHeight ?? 76) * scale + (style?.gap ?? 12)) / FINE_ROW));
+const rowSteps = (style, scale) => Math.max(1, Math.round(((style?.rowHeight ?? ROW_HEIGHT) * scale + (style?.gap ?? TILE_GAP)) / FINE_ROW));
 /** The heights of tiles, each { start, tall, missing } in fine rows, when some lack height for their words. The row such a tile
     starts in gets higher for every tile that crosses it, so that tiles stay beside and under the ones they were. */
 function stretchedRows(tiles) {

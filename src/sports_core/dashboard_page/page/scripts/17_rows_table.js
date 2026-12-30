@@ -34,18 +34,22 @@ function orderLabel(order) {
 // Row and header heights at 100% text (the stylesheet scales .grid-head by the same amount). Rows stop growing
 // where a tall table would pass the height a browser can scroll through.
 const GRID_ROW = 26, GRID_HEAD = 30, GRID_MAX_HEIGHT = 33_000_000;
-const gridRow = count => Math.min(GRID_ROW * pageSettings.scale(), GRID_MAX_HEIGHT / Math.max(1, count));
+const gridRow = (count, tall = GRID_ROW) => Math.min(tall * pageSettings.scale(), GRID_MAX_HEIGHT / Math.max(1, count));
+const plainWords = name => name.replace(/_+/g, " ").trim().replace(/^./, first => first.toUpperCase());
+/** A cell as the grid writes it: in the column's chosen number format, otherwise as stored. */
+const gridText = (value, info, format) => (format && finite(value) && info.role === "numeric" ? NUMBER_FORMATS[format][1](value) : fmtCell(value, info.role, isZoned(info.type)));
 const grids = new WeakMap();   // each grid on the page -> what it shows
-function renderGrid(container, names, cols, rows) {
-  const infos = names.map(n => columnInfo(n));
-  const first = rows.slice(0, 100), longest = j => first.reduce((most, i) => Math.max(most, String(fmtCell(cols[names[j]][i], infos[j].role, isZoned(infos[j].type))).length), (infos[j].label ?? names[j]).length);
-  const natural = names.map((_, j) => Math.min(260, Math.max(76, 7.4 * longest(j) + 26)) * pageSettings.scale());
+function renderGrid(container, names, cols, rows, { row = GRID_ROW, size = 12.5, plain, formats = {} } = {}) {
+  const infos = names.map(n => columnInfo(n)), heads = names.map((n, j) => infos[j].label ?? (plain ? plainWords(n) : n));
+  const larger = size / 12.5, rowHeight = gridRow(rows.length, row * Math.max(1, larger));
+  const first = rows.slice(0, 100), longest = j => first.reduce((most, i) => Math.max(most, String(gridText(cols[names[j]][i], infos[j], formats[names[j]])).length), heads[j].length);
+  const natural = names.map((_, j) => Math.min(260, Math.max(76, 7.4 * longest(j) + 26)) * pageSettings.scale() * larger);
   container.innerHTML =
     `<div class="grid" tabindex="0" role="grid" aria-label="Rows of ${esc(state.table)}" aria-rowcount="${rows.length + 1}" aria-colcount="${names.length}">` +
-    `<div class="grid-head"></div><div class="grid-body" style="height:${rows.length * gridRow(rows.length)}px"></div></div>`;
+    `<div class="grid-head"></div><div class="grid-body" style="height:${rows.length * rowHeight}px"></div></div>`;
   const viewport = container.firstChild;
-  viewport.style.setProperty("--grid-row", `${gridRow(rows.length)}px`);
-  const g = { viewport, head: viewport.firstChild, body: viewport.lastChild, names, infos, natural, cols, rows, frame: 0 };
+  viewport.style.setProperty("--grid-row", `${rowHeight}px`);
+  const g = { viewport, head: viewport.firstChild, body: viewport.lastChild, names, infos, heads, formats, rowHeight, natural, cols, rows, frame: 0 };
   grids.set(viewport, g);
   gridResized.observe(viewport);
   fitGrid(g);
@@ -69,30 +73,34 @@ function firstAtOrAfter(edges, x) {   // index of the last edge at or before x
 }
 function drawGrid(g) {
   g.frame = 0;
-  const { viewport, names, infos, widths, left, cols, rows } = g;
+  const { viewport, names, infos, heads, formats, rowHeight, widths, left, cols, rows } = g;
   const top = viewport.scrollTop, x = viewport.scrollLeft;
   const height = viewport.clientHeight || 520, span = viewport.clientWidth || 800;
-  const rowHeight = gridRow(rows.length);
   const r0 = Math.max(0, Math.floor((top - GRID_HEAD * pageSettings.scale()) / rowHeight) - 4);
   const r1 = Math.min(rows.length, Math.ceil((top + height) / rowHeight) + 4);
   const c0 = Math.max(0, firstAtOrAfter(left, x) - 1);
   const c1 = Math.min(names.length, firstAtOrAfter(left, x + span) + 2);
+  const opens = !!viewport.parentElement?.classList.contains("opens");   // a dashboard lists what is under a row
+  const reached = firstAtOrAfter(left, x);
+  const focused = g.body.contains(document.activeElement) ? document.activeElement.dataset.row : undefined;
   const cell = (j, style, cls, text, extra = "") => `<div class="gc${cls}" style="left:${left[j]}px;width:${widths[j]}px;${style}"${extra}>${text}</div>`;
   let head = "", body = "";
   for (let j = c0; j < c1; j++) {
     const num = infos[j].role === "numeric" ? " num" : "";
-    head += cell(j, "", ` gh${num}`, esc(infos[j].label ?? names[j]),   // a table may give its columns names in plain words
+    head += cell(j, "", ` gh${num}`, esc(heads[j]),   // a table may give its columns names in plain words
       ` role="columnheader" data-col="${esc(names[j])}"`);
   }
   for (let r = r0; r < r1; r++) {
     const i = rows[r];
     for (let j = c0; j < c1; j++) {
       const info = infos[j];
-      body += cell(j, `top:${r * rowHeight}px;`, info.role === "numeric" ? " num" : "", esc(fmtCell(cols[names[j]][i], info.role, isZoned(info.type))));
+      body += cell(j, `top:${r * rowHeight}px;`, `${info.role === "numeric" ? " num" : ""}${r % 2 ? " odd" : ""}`, esc(gridText(cols[names[j]][i], info, formats[names[j]])),
+        ` data-row="${i}"${opens && j === reached ? ' tabindex="0"' : ""}`);
     }
   }
   g.head.innerHTML = head;
   g.body.innerHTML = body;
+  if (focused !== undefined) g.body.querySelector(`[data-row="${focused}"][tabindex]`)?.focus({ preventScroll: true });
 }
 // Fires when the grid is first shown and whenever its size changes after that.
 const gridResized = new ResizeObserver(entries => {

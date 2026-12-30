@@ -151,7 +151,7 @@ const MORE_CHARTS = {
     { id: "ms", label: "Size column (blank: row count)", kind: "column", roles: ["numeric"], optional: true },
     FIELD.agg(ALL_AGGS.filter(([k]) => k !== "count"), "mean", "Measure of X and Y")] },
   gauge: { label: "Gauge", group: "Single values", fields: [FIELD.agg(ALL_AGGS, "mean"), FIELD.y,
-    { id: "max", label: "Scale maximum (0: automatic)", kind: "number", min: 0, max: 1e12, default: 0 }] },
+    { id: "max", label: "Scale maximum (0: fit the data)", kind: "number", min: 0, max: 1e12, default: 0 }] },
   kpi: { label: "KPI cards", group: "Single values", fields: [FIELD.agg(ALL_AGGS, "mean"), FIELD.y, FIELD.split("A card for each value of (up to 3 columns)")] },
 };
 Object.assign(CHARTS, MORE_CHARTS);

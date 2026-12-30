@@ -477,7 +477,7 @@ const DRAW = {
     const order = state.fields.order || "newest";
     const ordered = orderRows(keep, cols, order);
     const rows = Number.isFinite(limit) ? ordered.slice(0, limit) : ordered;
-    renderGrid(surface.grid, names, cols, rows);
+    renderGrid(surface.grid, names, cols, rows, state.opts.table);
     destroyChart(); showSurface("table");
     const everyColumn = names.length === meta().columns.length;
     return {

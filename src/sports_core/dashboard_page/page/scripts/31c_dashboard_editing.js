@@ -26,10 +26,12 @@ function stepBack(from, to) {
   if (!storeDashboard(now, then)) { from.push(then); return; }
   to.push(now);
   dash.filters = withValues(then.filters, dash.filters);
+  history.replaceState(null, "", dashAddress());   // a step may bring back another name
   showDashboard();
 }
 function addTiles(tiles) {
   const room = MAX_TILES - openDashboard().tiles.length;
+  dash.editing = true;
   if (changeDashboard(d => { d.tiles.push(...tiles.slice(0, room)); }) && tiles.length > room) dashNote(`A dashboard holds ${MAX_TILES} tiles: ${tiles.length - room} not added.`);
   selectTile(openDashboard().tiles.at(-1).id);
 }
@@ -57,38 +59,43 @@ function showDashboard() {
   const open = openDashboard(), names = allDashboards().map(e => e.name).sort((a, b) => a.localeCompare(b));
   const button = (what, label, more = "") => `<button type="button" class="ghost" data-dash="${what}" ${more}>${label}</button>`;
   const options = (list, chosen) => list.map(n => `<option${n === chosen ? " selected" : ""}>${esc(n)}</option>`).join("");
-  $("dash-bar").innerHTML = (names.length ? `<select id="dash-choose" aria-label="Dashboard">${options(names, dash.name)}</select>` : "") + button("new", "New dashboard")
+  const put = (id, html) => { const node = $(id); if (node.dataset.html !== html) node.innerHTML = node.dataset.html = html; };
+  put("dash-bar", (names.length ? `<select id="dash-choose" aria-label="Dashboard">${options(names, dash.name)}</select>` : "") + button("new", "New dashboard")
     + (open?.views.length ? `<select id="dash-view" aria-label="View"><option value="">The dashboard’s own filters</option>${options(open.views.map(v => v.name), dash.view)}</select>` : "")
     + (open ? `<span class="dash-space"></span>${button("edit", dash.editing ? "Done editing" : "Edit", `aria-pressed="${dash.editing}"`)}`
-      + (dash.editing ? button("undo", "Undo", dash.past.length ? "" : "disabled") + button("redo", "Redo", dash.future.length ? "" : "disabled") : "")
+      + (dash.editing ? button("undo", "Undo") + button("redo", "Redo") : "")
       : "")
     + `<details class="dash-menu"><summary aria-label="More">⋯</summary><div>${[...(open ? [["full", "Full screen"], ["print", "Print or PDF"], ["rename", "Name and purpose"], ["copy", "Duplicate"], ["link", "Copy its link"], ["save", "Save as a file"]] : []), ["load", "Open a file"],
       ...(open && !open.ready ? [["delete", readyOnes().some(r => r.name === open.name) ? "Put back the original" : "Delete"]] : [])]
-      .map(([what, label]) => `<button type="button" data-dash="${what}">${label}</button>`).join("")}</div></details>`;
+      .map(([what, label]) => `<button type="button" data-dash="${what}">${label}</button>`).join("")}</div></details>`);
+  for (const [what, list] of [["undo", dash.past], ["redo", dash.future]]) { const it = $("dash-bar").querySelector(`[data-dash="${what}"]`); if (it) it.disabled = !list.length; }
   $("dash-add").hidden = !dash.editing;
-  if (dash.editing) $("dash-add").innerHTML = `<span class="eyebrow">Add</span>${button("charts", "Charts")}${button("number", "Number")}${button("text", "Text")}${button("image", "Image")}
+  if (dash.editing) put("dash-add", `<span class="eyebrow">Add</span>${button("charts", "Charts")}${button("number", "Number")}${button("text", "Text")}${button("image", "Image")}
     <select id="dash-add-filter" aria-label="Add a filter"><option value="">Filter…</option>${dashboardColumns(open.tiles).filter(c => !open.filters.some(f => f.column === c.name && f.role === c.role))
       .map(c => `<option value="${esc(`${c.role}|${c.name}`)}">${esc(c.name)} · ${counted(c.tiles, "tile")}</option>`).join("")}</select>
-    ${button("view", "Save these filters as a view")}${dash.view ? button("unview", "Delete this view") : ""}`;
+    ${button("view", "Save these filters as a view")}${dash.view ? button("unview", "Delete this view") : ""}`);
   $("dash-name").textContent = dash.name;
   $("dash-about").textContent = open?.about ?? ""; $("dash-about").hidden = !open?.about;
   $("dash-empty").hidden = !!open?.tiles.length;
-  $("dash-empty").innerHTML = open ? `<p>This dashboard is empty.</p><button type="button" class="primary" data-dash="charts">Add charts</button>`
+  const slots = [["charts", "Charts"], ["number", "Number"], ["text", "Text"], ["image", "Image"]].map(([what, label]) => button(what, `+ ${label}`)).join("");
+  $("dash-empty").innerHTML = open ? `<p>This dashboard is empty. Add its first tile.</p><div class="dash-slots">${slots}</div>`
     : `<p>A dashboard shows several charts, numbers and notes together, with filters over all of them.</p><button type="button" class="primary" data-dash="new">Make a dashboard</button>`;
-  renderFilterBar(); renderTiles(); renderFormat();
+  renderFilterBar(); renderTiles(); offerTyping(); renderFormat();
 }
 
 // ---- the box that asks
 /** Shows a form in the box over the page. Gives its fields as { name: value } (several of one name as a list), or null. */
 function askForm(title, body, { ok = "Save", start } = {}) {
   const dialog = $("dash-dialog");
-  dialog.classList.remove("wide");
+  const reading = ok === "Close";   // a box that only shows something is wide and has one button
+  dialog.classList.toggle("wide", reading);
   dialog.innerHTML = `<form method="dialog"><h2 id="dash-dialog-title">${esc(title)}</h2>${body}
-    <div class="row"><button class="primary" value="ok">${esc(ok)}</button><button class="ghost" value="" formnovalidate>Cancel</button></div></form>`;
+    <div class="row"><button class="primary" value="ok"${reading ? " autofocus" : ""}>${esc(ok)}</button>${reading ? "" : '<button class="ghost" value="" formnovalidate>Cancel</button>'}</div></form>`;
   const form = dialog.querySelector("form");
   start?.(form);
   dialog.returnValue = "";
   dialog.showModal();
+  if (reading) dialog.scrollTop = 0;   // the focus on the button below would otherwise open it part way down
   return new Promise(done => {
     dialog.addEventListener("close", () => {
       if (dialog.returnValue !== "ok") { done(null); return; }
@@ -98,16 +105,18 @@ function askForm(title, body, { ok = "Save", start } = {}) {
   });
 }
 const dashOptions = (list, chosen = "") => list.map(([value, label]) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(label)}</option>`).join("");
-const tableOptions = chosen => dashOptions([...TABLES.keys()].filter(name => name !== QUERY_TABLE).map(name => [name, name]), chosen);
+/** The page's tables to choose one from, with a search box; `none` is a first line that chooses no table. */
+const tablePicker = (label, chosen, none) => findList(label, `<select name="table" size="7" aria-label="${esc(label)}">${
+  dashOptions([...(none ? [["", none]] : []), ...[...TABLES.keys()].filter(name => name !== QUERY_TABLE).map(name => [name, name])], chosen)}</select>`);
 const nameField = (value, label = "Name") => `<label class="field">${label}<input type="text" name="name" value="${esc(value)}" maxlength="80" required autocomplete="off"></label>`;
 /** A stored chart with every field filled in, as the Explorer would. */
 const completeSpec = spec => withSpec({ filters: [], opts: {}, ...structuredClone(spec) }, surface, () => { ensureFields(); return specOf(); });
-const suggestedSpecs = table => presetsFor(table).map(({ label, chart, fields, opts }) => ({ label, spec: completeSpec({ table, chart, fields: { group: [], ...fields }, opts }) }));
+const suggestedSpecs = table => (TABLES.has(table) ? presetsFor(table) : []).map(({ label, chart, fields, opts }) => ({ label, spec: completeSpec({ table, chart, fields: { group: [], ...fields }, opts }) }));
 
 async function newDashboard() {
   const names = allDashboards().map(e => e.name);
   const answer = await askForm("New dashboard", `${nameField(freeName("My dashboard", names))}
-    <label class="field">Start with<select name="table"><option value="">Nothing</option>${dashOptions([...TABLES.keys()].filter(name => name !== QUERY_TABLE).map(name => [name, `Suggested charts of ${name}`]))}</select></label>`, { ok: "Make it" });
+    ${tablePicker("Start with the suggested charts of", "", "Nothing: an empty page")}`, { ok: "Make it" });
   if (!answer) return;
   const table = answer.get("table"), tiles = table ? suggestedSpecs(table).slice(0, 6).map(({ spec }) => makeTile("chart", { spec })) : [];
   const made = emptyDashboard(freeName(answer.get("name"), names), tiles);
@@ -123,7 +132,7 @@ async function addCharts() {
   const answer = await askForm("Add charts", `<p>Any chart can also be set up on the Explorer and sent here with “Add to dashboard”.</p>
     ${state.table === QUERY_TABLE ? "" : box("explorer", "The chart on the Explorer now", $("chart-title").textContent)}
     ${saved.length ? `<div class="eyebrow">Saved charts</div>${saved.map((e, i) => box(`saved ${i}`, e.name, e.spec.table)).join("")}` : ""}
-    <label class="field">Suggested charts of<select name="table">${tableOptions(first)}</select></label><div class="group" data-suggested>${suggested(first)}</div>`, {
+    ${tablePicker("Suggested charts of", first)}<div class="group" data-suggested>${suggested(first)}</div>`, {
     ok: "Add", start: form => { form.elements.table.addEventListener("change", e => { form.querySelector("[data-suggested]").innerHTML = suggested(e.target.value); }); },
   });
   if (!answer) return;
@@ -140,7 +149,6 @@ function showTileSource({ tile, out }) {
   const { used } = filtersOn(tile);
   askForm(out.title || "This tile", `<p>${used.length ? `Filtered by ${esc(used.map(describeFilter).join(" and "))}.` : "Not filtered."}</p><p>${esc(out.note || "")}</p>
     ${out.sql ? `<pre class="dash-sql">${esc(out.sql)}</pre>` : ""}`, { ok: "Close" });
-  $("dash-dialog").classList.add("wide");
 }
 function showTileNumbers(card) {
   const t = card.out?.table?.();
@@ -149,7 +157,35 @@ function showTileNumbers(card) {
   const cell = v => esc(typeof v === "number" ? fmt(v) : v ?? "");
   askForm(card.out.title, `${dataTable(t.head.map((h, k) => [esc(h), numeric[k]]), shown.map(r => r.map(cell)))}
     <div class="table-meta">${t.rows.length > shown.length ? `The first ${shown.length} of ${counted(t.rows.length, "row")}: “Save its numbers” has all of them.` : counted(t.rows.length, "row")}</div>`, { ok: "Close" });
-  $("dash-dialog").classList.add("wide");
+}
+
+/** Under a row of a table tile: the row itself, then each table the project lists for it, such as who played in a game. */
+async function showRowDetails(card, row) {
+  const { tile, out, surf } = card, details = rowDetails(tile), table = TABLES.get(tile.spec.table);
+  if (!details.length || surf.grid.classList.contains("busy")) return;   // a second click while the first is read
+  const shown = table.columns.filter(c => tile.spec.fields.cols_table.includes(c.name));
+  surf.grid.classList.add("busy");
+  try {
+    const values = await loadColumns(table, [...new Set([...shown.map(c => c.name), ...details.flatMap(d => d.match)])]);
+    const sections = await Promise.all(details.map(detail => detailTable(detail, values, row)));
+    // a text column the rows are matched on, such as the club, is named even when the table does not show it
+    const matched = table.columns.filter(c => c.role === "category" && !shown.includes(c) && details.some(d => d.match.includes(c.name)));
+    const said = [...matched, ...tile.spec.fields.cols_table.map(name => shown.find(c => c.name === name)).filter(Boolean)]
+      .map(c => `${esc(c.label ?? c.name)} <b>${esc(gridText(values[c.name][row], c, tile.formats?.[c.name]))}</b>`);
+    askForm(out.title, `<p>${said.join(" · ")}</p>${sections.join("")}`, { ok: "Close" });
+  } finally {
+    surf.grid.classList.remove("busy");
+  }
+}
+/** The rows of one listed table that match a row, under its heading. That table is sorted by its first match column. */
+async function detailTable({ title, table: name, match: [key, ...others], columns }, values, row) {
+  const table = TABLES.get(name), keys = (await loadColumns(table, [key]))[key];
+  const first = keys.indexOf(values[key][row]), count = first < 0 ? 0 : keys.lastIndexOf(values[key][row]) + 1 - first;
+  const part = count ? await readRows(table, [...new Set([...others, ...columns.map(([column]) => column)])], first, first + count) : {};
+  const rows = [...Array(count).keys()].filter(i => others.every(column => part[column][i] === values[column][row]));
+  const role = column => table.columns.find(c => c.name === column).role;
+  const cells = i => columns.map(([column, , format]) => esc(gridText(part[column][i], table.columns.find(c => c.name === column), format)));
+  return `<h3>${esc(title)}</h3>` + (rows.length ? dataTable(columns.map(([column, heading]) => [esc(heading), role(column) === "numeric"]), rows.map(cells), null, "details") : "<p>Nothing is recorded.</p>");
 }
 
 // ---- between a dashboard and the Explorer
@@ -182,7 +218,8 @@ $("tile-save").addEventListener("click", () => {
   if (spec.table === QUERY_TABLE) { toolsNote(QUERY_NOT_KEPT); return; }
   backToDashboard(name);
   if (!openDashboard()?.tiles.some(t => t.id === id)) { dashNote("The tile has been deleted since. Use “Add to dashboard” to keep the chart."); return; }
-  changeTile(id, t => ({ ...t, spec, drill: t.spec.fields.x === spec.fields.x && t.spec.table === spec.table ? t.drill : [] }));
+  const rowsOf = s => JSON.stringify([s.table, drillField(s), s.fields[drillField(s)]]);
+  changeTile(id, t => ({ ...t, spec, drill: rowsOf(t.spec) === rowsOf(spec) ? t.drill?.filter(name => name !== spec.fields.r2 && name !== spec.fields.c1) : [] }));
 });
 $("tile-leave").addEventListener("click", () => backToDashboard(dash.changing.name));
 $("add-to-dashboard").addEventListener("click", () => {
@@ -248,7 +285,7 @@ function readyDashboard(raw) {
 }
 const DASH_ACTIONS = {
   new: newDashboard, charts: addCharts, number: addNumber, text: () => addTiles([makeTile("text", { text: "# A heading\nWords under it" })]), image: () => addTiles([makeTile("image", { src: "", alt: "", title: "", fit: "contain" })]), view: saveView,
-  page: () => selectTile(""), rename: () => { dash.editing = true; dash.selected = ""; showDashboard(); $("dash-format").querySelector('[data-set="dash.name"]').focus(); }, delete: deleteDashboard, save: saveDashboardFile,
+  page: () => selectTile(""), rename: () => { dash.editing = true; dash.selected = ""; showDashboard(); showTab($("dash-format-boxes"), "Basics"); $("dash-format").querySelector('[data-set="dash.name"]').focus(); }, delete: deleteDashboard, save: saveDashboardFile,
   edit: () => { Object.assign(dash, { editing: !dash.editing, selected: "", stale: true }); dash.picked.clear(); dash.drilled.clear(); showDashboard(); },
   undo: () => stepBack(dash.past, dash.future), redo: () => stepBack(dash.future, dash.past),
   print: () => window.print(),
@@ -276,11 +313,8 @@ function setFilters(filters) {
   history.replaceState(null, "", dashAddress());
   if (dash.editing) changeDashboard(d => { d.filters = filters; }); else showDashboard();
 }
-const TILE_MENU = [["format", "Format", "chart number text image"], ["change", "Change on the Explorer", "chart"], ["copy", "Duplicate", "chart number text image"],
-  ["earlier", "Move earlier", "chart number text image"], ["later", "Move later", "chart number text image"], ["wider", "Wider", "chart number text image"], ["narrower", "Narrower", "chart number text image"],
-  ["taller", "Taller", "chart number text image"], ["shorter", "Shorter", "chart number text image"], ["delete", "Delete", "chart number text image"]];
+const TILE_MENU = [["format", "Format", "chart number text image"], ["earlier", "Move earlier", "chart number text image"], ["later", "Move later", "chart number text image"], ["copy", "Duplicate", "chart number text image"], ["delete", "Delete", "chart number text image"]];
 const LOOK_MENU = [["explore", "Open on the Explorer", "chart"], ["source", "How it was made", "chart number"], ["numbers", "Show its numbers", "chart number"], ["csv", "Save its numbers (CSV)", "chart number"], ["png", "Save as a picture (PNG)", "chart"], ["full", "Full screen", "chart number text image"]];
-const RESIZE = { wider: [1, 0], narrower: [-1, 0], taller: [0, 1], shorter: [0, -1] };
 const placeOf = id => openDashboard().tiles.findIndex(t => t.id === id);
 const moveTile = (id, by) => changeDashboard(d => { d.tiles = movedTile(d.tiles, id, placeOf(id) + by); });
 const resizeTile = (id, [w, h]) => changeTile(id, t => resizedTile(t, t.w + w, t.h + h));
@@ -289,7 +323,6 @@ const TILE_ACTIONS = {
   copy: ({ tile }) => changeDashboard(d => { if (d.tiles.length < MAX_TILES) d.tiles.splice(placeOf(tile.id) + 1, 0, { ...structuredClone(tile), id: newTileId() }); }),
   delete: ({ tile }) => { changeDashboard(d => { d.tiles = d.tiles.filter(t => t.id !== tile.id); }); dashNote("Deleted the tile. Undo brings it back."); },
   earlier: ({ tile }) => moveTile(tile.id, -1), later: ({ tile }) => moveTile(tile.id, 1),
-  ...Object.fromEntries(Object.entries(RESIZE).map(([name, by]) => [name, ({ tile }) => resizeTile(tile.id, by)])),
   numbers: showTileNumbers, source: showTileSource, full: ({ node }) => node.requestFullscreen(),
   csv: ({ out }) => { if (out?.table) saveFile(new Blob([csvText(out.table())], { type: "text/csv" }), `${out.title.replace(/\W+/g, "_")}.csv`); else dashNote("This tile has no numbers to save."); },
   png: ({ surf, out }) => downloadPng({ surf, out, title: out.title, stem: out.title.replace(/\W+/g, "_"), say: text => dashNote(esc(text)) }),
@@ -323,7 +356,11 @@ function buildDashboardTab(panel) {
     else if (target.dataset.one) setFilters(dash.filters.map((f, i) => (i === Number(target.dataset.one) ? oneValue(f, target.value) : f)));
     else if (target.dataset.range) setFilters(dash.filters.map((f, i) => (i === Number(target.dataset.range) ? { ...f, [target.dataset.end]: target.value } : f)));
   });
-  panel.addEventListener("input", ({ target }) => { if (target.type === "search" && target.closest(".dash-values")) runAction(() => fillValues(target.closest(".dash-values"), target.value)); });
+  panel.addEventListener("input", ({ target }) => {
+    if (target.matches("[data-find]")) narrowList(target);
+    else if (target.type === "search" && target.closest(".dash-values")) runAction(() => fillValues(target.closest(".dash-values"), target.value));
+  });
+  panel.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-find]")) e.preventDefault(); });   // not the dialog's OK
   panel.addEventListener("toggle", ({ target }) => {   // the lists and menus are filled when they open
     if (!target.open) return;
     if (target.matches(".dash-values")) runAction(() => fillValues(target));
@@ -367,6 +404,7 @@ function buildDashboardTab(panel) {
   });
 
   listenToFormat($("dash-format"));
+  listenInPlace(panel);
   new ResizeObserver(placeTiles).observe(grid);
   addEventListener("beforeprint", () => { grid.classList.add("dash-paper"); placeTiles(); grid.classList.remove("dash-paper"); });   // paper is narrower: more lines
   addEventListener("afterprint", placeTiles);
