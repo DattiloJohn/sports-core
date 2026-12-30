@@ -105,21 +105,14 @@ function askForm(title, body, { ok = "Save", start } = {}) {
   });
 }
 const dashOptions = (list, chosen = "") => list.map(([value, label]) => `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(label)}</option>`).join("");
-/** The page's tables to choose one from, with a search box; `none` is a first line that chooses no table. */
-const tablePicker = (label, chosen, none) => findList(label, `<select name="table" size="7" aria-label="${esc(label)}">${
-  dashOptions([...(none ? [["", none]] : []), ...[...TABLES.keys()].filter(name => name !== QUERY_TABLE).map(name => [name, name])], chosen)}</select>`);
 const nameField = (value, label = "Name") => `<label class="field">${label}<input type="text" name="name" value="${esc(value)}" maxlength="80" required autocomplete="off"></label>`;
 /** A stored chart with every field filled in, as the Explorer would. */
 const completeSpec = spec => withSpec({ filters: [], opts: {}, ...structuredClone(spec) }, surface, () => { ensureFields(); return specOf(); });
-const suggestedSpecs = table => (TABLES.has(table) ? presetsFor(table) : []).map(({ label, chart, fields, opts }) => ({ label, spec: completeSpec({ table, chart, fields: { group: [], ...fields }, opts }) }));
-
 async function newDashboard() {
   const names = allDashboards().map(e => e.name);
-  const answer = await askForm("New dashboard", `${nameField(freeName("My dashboard", names))}
-    ${tablePicker("Start with the suggested charts of", "", "Nothing: an empty page")}`, { ok: "Make it" });
+  const answer = await askForm("New dashboard", nameField(freeName("My dashboard", names)), { ok: "Make it" });
   if (!answer) return;
-  const table = answer.get("table"), tiles = table ? suggestedSpecs(table).slice(0, 6).map(({ spec }) => makeTile("chart", { spec })) : [];
-  const made = emptyDashboard(freeName(answer.get("name"), names), tiles);
+  const made = emptyDashboard(freeName(answer.get("name"), names), []);
   if (!storeDashboard(null, made)) return;
   dash.editing = true;
   chooseDashboard(made.name);
@@ -127,19 +120,13 @@ async function newDashboard() {
 async function addCharts() {
   const saved = localCharts().filter(e => CHARTS[e.spec.chart] && TABLES.has(e.spec.table) && e.spec.table !== QUERY_TABLE);
   const box = (value, label, more) => `<label class="check"><input type="checkbox" name="chart" value="${esc(value)}">${esc(label)} <span class="table-meta">${esc(more)}</span></label>`;
-  const first = openDashboard().tiles.map(tileTable).find(name => TABLES.has(name)) ?? (state.table === QUERY_TABLE ? EXAMPLE_TABLE : state.table);
-  const suggested = table => suggestedSpecs(table).map(({ label }, i) => box(`table ${i}`, label, "")).join("");
   const answer = await askForm("Add charts", `<p>Any chart can also be set up on the Explorer and sent here with “Add to dashboard”.</p>
     ${state.table === QUERY_TABLE ? "" : box("explorer", "The chart on the Explorer now", $("chart-title").textContent)}
-    ${saved.length ? `<div class="eyebrow">Saved charts</div>${saved.map((e, i) => box(`saved ${i}`, e.name, e.spec.table)).join("")}` : ""}
-    ${tablePicker("Suggested charts of", first)}<div class="group" data-suggested>${suggested(first)}</div>`, {
-    ok: "Add", start: form => { form.elements.table.addEventListener("change", e => { form.querySelector("[data-suggested]").innerHTML = suggested(e.target.value); }); },
-  });
+    ${saved.length ? `<div class="eyebrow">Saved charts</div>${saved.map((e, i) => box(`saved ${i}`, e.name, e.spec.table)).join("")}` : ""}`, { ok: "Add" });
   if (!answer) return;
-  const offered = suggestedSpecs(answer.get("table"));
   const tiles = answer.all("chart").map(value => {
     const [from, i] = value.split(" ");
-    return makeTile("chart", { spec: from === "explorer" ? specOf() : from === "saved" ? completeSpec(saved[i].spec) : offered[i].spec });
+    return makeTile("chart", { spec: from === "explorer" ? specOf() : completeSpec(saved[i].spec) });
   });
   if (tiles.length) addTiles(tiles);
 }

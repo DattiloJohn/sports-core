@@ -17,7 +17,6 @@ const SETTINGS = {
   first_chart: null,        // { table, across, up }: a line of the average of "up" for each value of "across"
   first_query: "",
   ready_dashboards: () => [],   // dashboards every viewer starts with: readyDashboard() in 31c_dashboard_editing.js says what one holds
-  suggested_charts: {},     // { "gold.games": [{ label, chart, fields, opts }] }, offered before the page's own suggestions
   // what a click on a row of a dashboard's Rows table lists: { "gold.games": [{ title, table, match: [], columns: [[column, heading, format]] }] }.
   // The listed table holds its rows sorted by the first column of `match`; `format` is one of NUMBER_FORMATS, or left out.
   row_details: {},

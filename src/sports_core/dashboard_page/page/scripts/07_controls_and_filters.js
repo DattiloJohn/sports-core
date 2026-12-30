@@ -105,7 +105,6 @@ function renderControls() {
   ensureFields();
   renderTableSelect();
   renderTableMeta();
-  renderPresets();
   renderChartTypes();
   renderFields();
   renderOptions();
