@@ -1,40 +1,4 @@
 /* Saves charts under a name and shows several of them together on the chart board. */
-// -------- presets
-/** One-click starting points for the table on show, made from the kinds of columns it has. */
-function presetsFor(table) {
-  const columns = TABLES.get(table).columns, names = new Set(columns.map(c => c.name));
-  const usable = p => Object.entries(p.fields).every(([k, v]) => typeof v !== "string" || !["x", "y", "r1", "c1"].includes(k) || names.has(v));
-  const chosen = (SETTINGS.suggested_charts[table] ?? []).filter(usable);
-  const FLAG_LIKE = /^(is|has|no|was)_|doubleheader|flag|status|^era_|code$/i;   // yes/no and code columns make poor first charts
-  const measures = columns.filter(c => c.role === "numeric" && !ID_PATTERN.test(c.name) && !TIME_PATTERN.test(c.name) && !FLAG_LIKE.test(c.name));
-  const season = columns.find(c => c.role === "numeric" && /^(season|game_year|year)$/i.test(c.name));
-  const category = columns.find(c => c.role === "category" && !/date|time|_id$|^id|name|raw|key|code|desc|note/i.test(c.name));
-  const generic = [];
-  if (measures[0]) generic.push({ label: `Distribution of ${measures[0].name}`, chart: "histogram", fields: { x: measures[0].name, bins: 40 } });
-  if (measures[0] && season) generic.push({ label: `${measures[0].name} by ${season.name} (mean, 95% interval)`, chart: "line", fields: { x: season.name, y: measures[0].name, agg: "mean" } });
-  if (season) generic.push({ label: `Rows per ${season.name}`, chart: "line", fields: { x: season.name, agg: "count" } });
-  if (measures[1]) generic.push({ label: `${measures[1].name} against ${measures[0].name}`, chart: "scatter", fields: { x: measures[0].name, y: measures[1].name } });
-  if (category) generic.push({ label: `Rows by ${category.name}`, chart: "bar", fields: { x: category.name, agg: "count" } });
-  if (measures.length >= 3) generic.push({ label: "Correlation of the first number columns", chart: "corr", fields: {} });
-  return [...chosen, ...generic.filter(g => !chosen.some(c => c.label === g.label))].filter(p => CHARTS[p.chart]);   // a chart taken off the menu is not suggested
-}
-function renderPresets() {
-  const list = presetsFor(state.table);
-  $("presets").hidden = !list.length;
-  $("presets").innerHTML = `<option value="">Start from a preset…</option>` + list.map((p, i) => `<option value="${i}">${esc(p.label)}</option>`).join("");
-}
-$("presets").addEventListener("change", e => {
-  const preset = presetsFor(state.table)[Number(e.target.value)];
-  e.target.value = "";
-  if (!preset) return;
-  state.chart = preset.chart;
-  const cleared = Object.fromEntries(CHARTS[preset.chart].fields.filter(f => f.kind === "column" && f.optional).map(f => [f.id, ""]));   // an optional column left over from the last chart would sneak in
-  state.fields = { ...state.fields, ...cleared, ...preset.fields, group: [] };
-  state.filters = [];
-  state.opts = { ...OPT_DEFAULTS, ...(preset.opts || {}) };
-  renderControls(); render();
-});
-
 // -------- saved charts and the board
 // A saved chart is its spec and a name; the list is shared like saved queries (the store's "saved-charts"). The ones
 // marked "on the board" are drawn in a grid under the chart. With "link" on, brushing one card filters the others that
