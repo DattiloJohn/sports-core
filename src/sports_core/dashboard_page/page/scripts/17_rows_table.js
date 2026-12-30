@@ -35,23 +35,24 @@ function orderLabel(order) {
 // where a tall table would pass the height a browser can scroll through.
 const GRID_ROW = 26, GRID_HEAD = 30, GRID_MAX_HEIGHT = 33_000_000;
 const gridRow = count => Math.min(GRID_ROW * pageSettings.scale(), GRID_MAX_HEIGHT / Math.max(1, count));
-let gridState = null;
+const grids = new WeakMap();   // each grid on the page -> what it shows
 function renderGrid(container, names, cols, rows) {
   const infos = names.map(n => columnInfo(n));
-  const natural = names.map(n => Math.min(260, Math.max(76, 7.4 * n.length + 26)) * pageSettings.scale());
+  const first = rows.slice(0, 100), longest = j => first.reduce((most, i) => Math.max(most, String(fmtCell(cols[names[j]][i], infos[j].role, isZoned(infos[j].type))).length), (infos[j].label ?? names[j]).length);
+  const natural = names.map((_, j) => Math.min(260, Math.max(76, 7.4 * longest(j) + 26)) * pageSettings.scale());
   container.innerHTML =
     `<div class="grid" tabindex="0" role="grid" aria-label="Rows of ${esc(state.table)}" aria-rowcount="${rows.length + 1}" aria-colcount="${names.length}">` +
     `<div class="grid-head"></div><div class="grid-body" style="height:${rows.length * gridRow(rows.length)}px"></div></div>`;
   const viewport = container.firstChild;
   viewport.style.setProperty("--grid-row", `${gridRow(rows.length)}px`);
-  gridState = { viewport, head: viewport.firstChild, body: viewport.lastChild, names, infos, natural, cols, rows, frame: 0 };
-  gridResized.disconnect();
+  const g = { viewport, head: viewport.firstChild, body: viewport.lastChild, names, infos, natural, cols, rows, frame: 0 };
+  grids.set(viewport, g);
   gridResized.observe(viewport);
-  fitGrid(gridState);
+  fitGrid(g);
   viewport.addEventListener("scroll", () => {
-    if (gridState?.viewport === viewport && !gridState.frame) gridState.frame = requestAnimationFrame(drawGrid);
+    g.frame ||= requestAnimationFrame(() => drawGrid(g));
   });
-  drawGrid();
+  drawGrid(g);
 }
 /** Column widths for the grid's present width: their natural ones, stretched when those stop short of the edge. */
 function fitGrid(g) {
@@ -66,9 +67,7 @@ function firstAtOrAfter(edges, x) {   // index of the last edge at or before x
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (edges[mid] <= x) lo = mid; else hi = mid - 1; }
   return lo;
 }
-function drawGrid() {
-  const g = gridState;
-  if (!g) return;
+function drawGrid(g) {
   g.frame = 0;
   const { viewport, names, infos, widths, left, cols, rows } = g;
   const top = viewport.scrollTop, x = viewport.scrollLeft;
@@ -82,7 +81,8 @@ function drawGrid() {
   let head = "", body = "";
   for (let j = c0; j < c1; j++) {
     const num = infos[j].role === "numeric" ? " num" : "";
-    head += cell(j, "", ` gh${num}`, esc(names[j]), ` role="columnheader" data-col="${esc(names[j])}"`);
+    head += cell(j, "", ` gh${num}`, esc(infos[j].label ?? names[j]),   // a table may give its columns names in plain words
+      ` role="columnheader" data-col="${esc(names[j])}"`);
   }
   for (let r = r0; r < r1; r++) {
     const i = rows[r];
@@ -95,10 +95,13 @@ function drawGrid() {
   g.body.innerHTML = body;
 }
 // Fires when the grid is first shown and whenever its size changes after that.
-const gridResized = new ResizeObserver(() => {
-  if (!gridState || !gridState.viewport.isConnected) return;
-  fitGrid(gridState);
-  if (!gridState.frame) gridState.frame = requestAnimationFrame(drawGrid);
+const gridResized = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (!target.isConnected) { gridResized.unobserve(target); continue; }   // another chart took its place
+    const g = grids.get(target);
+    fitGrid(g);
+    g.frame ||= requestAnimationFrame(() => drawGrid(g));
+  }
 });
 
 function short(n) { return n.length > 18 ? n.slice(0, 16) + "…" : n; }

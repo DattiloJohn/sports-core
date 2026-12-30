@@ -1,0 +1,17 @@
+<!-- The Dashboard tab: charts, numbers and notes side by side, with filters over all of them. The scripts 31a to 31d fill it in. -->
+<div id="dashboard-panel" role="tabpanel" aria-labelledby="tab-dashboard" hidden>
+  <div class="dash-bar" id="dash-bar"></div>
+  <div class="dash-bar" id="dash-add" hidden></div>
+  <div class="table-meta" id="dash-note" role="status"></div>
+  <div id="dash-page">
+  <header class="dash-top"><h2 class="dash-name" id="dash-name"></h2><p id="dash-about" hidden></p></header>
+  <div class="dash-filters" id="dash-filters"></div>
+  <div id="dash-main">
+    <div class="dash-grid" id="dash-grid"></div>
+    <aside class="card dash-format" id="dash-format" aria-labelledby="dash-format-title" hidden><h2 id="dash-format-title"></h2><div class="dash-format-tools" id="dash-format-tools"></div><div id="dash-format-boxes"></div></aside>
+  </div>
+  <div class="card dash-empty" id="dash-empty" hidden></div>
+  </div>
+  <dialog class="card dash-dialog" id="dash-dialog" aria-labelledby="dash-dialog-title"></dialog>
+  <input type="file" id="dash-file" accept=".json,application/json" hidden>
+</div>

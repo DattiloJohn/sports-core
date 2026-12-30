@@ -67,19 +67,20 @@ Chart.register({
       const p = scale.getPixelForValue(line.value);
       if (!Number.isFinite(p)) return;
       ctx.beginPath();
-      ctx.strokeStyle = line.kind === "note" ? token("--muted") : token("--ink-2");
-      ctx.lineWidth = line.kind === "note" ? 1.25 : 1.5;
+      ctx.strokeStyle = line.color ?? (line.kind === "note" ? token("--muted") : token("--ink-2"));
+      ctx.lineWidth = line.width ?? (line.kind === "note" ? 1.25 : 1.5);
       ctx.setLineDash(line.kind === "note" ? [2, 3] : [6, 4]);
-      ctx.fillStyle = token("--ink-2");
       const lane = lanes[line.axis]++;
       if (line.axis === "y") {
         ctx.moveTo(chartArea.left, p); ctx.lineTo(chartArea.right, p); ctx.stroke();
-        ctx.setLineDash([]); ctx.textAlign = "right"; ctx.textBaseline = "bottom";
-        ctx.fillText(line.label, chartArea.right - 4, p - 2 - lane * chartPx(13));
+        ctx.setLineDash([]); ctx.textAlign = "right";
+        const above = p - (lane + 1) * chartPx(13) > chartArea.top;   // a line at the very top has its name under it
+        ctx.textBaseline = above ? "bottom" : "top";
+        halo(ctx, line.label, chartArea.right - 4, above ? p - 2 - lane * chartPx(13) : p + 3 + lane * chartPx(13), undefined, line.color, line.edge);
       } else {
         ctx.moveTo(p, chartArea.top); ctx.lineTo(p, chartArea.bottom); ctx.stroke();
         ctx.setLineDash([]); ctx.textAlign = "left"; ctx.textBaseline = "top";
-        ctx.fillText(line.label, p + 4, chartArea.top + 3 + lane * chartPx(14));
+        halo(ctx, line.label, p + 4, chartArea.top + 3 + lane * chartPx(14), undefined, line.color, line.edge);
       }
     });
     ctx.restore();

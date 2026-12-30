@@ -177,7 +177,7 @@ const DRAW = {
     if (everyPoint) {
       const n = rows.length, x = new Float64Array(n), y = new Float64Array(n);
       rows.forEach((i, k) => { x[k] = xs[i]; y[k] = ys[i]; });
-      let groupOf = null, colors = [token("--s1")];
+      let groupOf = null, colors;
       if (g) {
         groupOf = new Uint8Array(n);
         const { shown, index } = splitGroups;
@@ -267,6 +267,8 @@ const DRAW = {
       : mode === "index" ? "Index (first value = 100)" : measureTitle;
     const opts = baseOptions({ xTitle: f.x, yTitle, xType: "linear" });
     opts.scales.x.ticks.callback = v => keyLabel(v);
+    const steps = [...new Set(series.flat().map(p => p.x))].sort((a, b) => a - b);
+    if (info.role === "date" && steps.length <= 24) opts.scales.x.afterBuildTicks = axis => { axis.ticks = steps.map(value => ({ value })); };   // a label under each point, not between months
     opts.interaction = { mode: g || compareOn ? "nearest" : "index", intersect: false };
     opts.plugins.tooltip.callbacks = {
       title: items => keyLabel(items[0].parsed.x),
@@ -356,6 +358,11 @@ const DRAW = {
     opts.interaction = { mode: "index", intersect: false, axis: horizontal ? "y" : "x" };
     opts.plugins.tooltip.callbacks = { label: c => `${c.dataset.label}: ${fmt(c.raw)}${intervalText(c.dataset.ci[c.dataIndex])}, n = ${c.dataset.n[c.dataIndex].toLocaleString()}` };
     if (withCi) fitIntervals(opts, datasets.map(d => d.errorBars), horizontal ? "x" : "y");
+    if (horizontal) Object.assign(opts.scales.y.ticks, { autoSkip: false,   // each bar has room for its name
+      callback(v) {   // the names get at most half of the chart: a longer one ends in "…" instead of losing its start
+        const name = String(this.getLabelForValue(v)), room = Math.max(4, Math.floor((this.chart.width / 2 - 36) / (0.61 * this.options.ticks.font.size)));
+        return name.length > room ? `${name.slice(0, room - 1)}…` : name;
+      } });
     const tall = order.length * chartPx(g ? 16 + 6 * groups.shown.length : 18) + 80;
     if (horizontal && tall > (surface.box.clientHeight || chartFit())) {
       surface.canvas.parentElement.style.height = `${tall}px`;

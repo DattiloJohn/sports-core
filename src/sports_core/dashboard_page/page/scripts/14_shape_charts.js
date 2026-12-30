@@ -379,6 +379,7 @@ function drawWithOptions(cols, keep) {
   const o = state.opts, saved = state.fields;
   let drawCols = cols, asked = "";
   gameNumberActive = null;
+  lookInUse = lookOf(state); themeInUse = o.theme ?? {}; plotAxes = {}; colorsUsed = 0;
   try {
     if (state.chart === "line" && o.gameNumber) {
       const spec = gameNumberSpec(), numbers = spec && gameNumbers(cols, spec, meta().rows);
@@ -390,8 +391,9 @@ function drawWithOptions(cols, keep) {
     if (tallRows) out.note = `${out.note || ""} · ${counted(tallRows, "row")}: scroll inside the chart to see them all`;
     if (!MORE_CHARTS[state.chart]) decorate(out);   // log scales, reference lines and brushing read Cartesian axes
     if (asked) out.note = (out.note || "") + asked;
+    applyLook(out);
     out.cols = drawCols;
     return out;
-  } finally { state.fields = saved; gameNumberActive = null; }
+  } finally { state.fields = saved; gameNumberActive = null; lookInUse = {}; themeInUse = {}; }
 }
 

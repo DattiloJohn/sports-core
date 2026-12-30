@@ -1,7 +1,7 @@
 """The local web server behind every dashboard.
 
-In plain words: lets you open a dashboard in a browser on this computer, and keeps the queries and
-charts you save on it. Each dashboard's own ``serve.py`` says which folder to show and which lists
+In plain words: lets you open a dashboard in a browser on this computer, and keeps the queries,
+charts and dashboards you save on it. Each dashboard's own ``serve.py`` says which folder to show and which lists
 to keep.
 
 The pages read their largest Parquet files a piece at a time (``Range: bytes=a-b``). Python's
@@ -48,7 +48,9 @@ DEFAULT_PORT: Final[int] = 8765
 RANGE_PATTERN: Final[re.Pattern[str]] = re.compile(r"bytes=(\d*)-(\d*)")
 STATE_PATH: Final[str] = "/__state__"
 STATE_FILE: Final[str] = "dashboard_state.json"
-SAVED_LISTS: Final[frozenset[str]] = frozenset({"saved-queries", "saved-charts"})
+SAVED_LISTS: Final[frozenset[str]] = frozenset(
+    {"saved-queries", "saved-charts", "saved-dashboards"}
+)
 """What every dashboard's page saves; a dashboard may keep more."""
 MAX_STATE_BYTES: Final[int] = 5_000_000
 STATE_LOCK: Final[threading.Lock] = threading.Lock()  # one writer at a time on a threaded server

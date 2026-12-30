@@ -16,6 +16,7 @@ const SETTINGS = {
   // the first visit
   first_chart: null,        // { table, across, up }: a line of the average of "up" for each value of "across"
   first_query: "",
+  ready_dashboards: () => [],   // dashboards every viewer starts with: readyDashboard() in 31c_dashboard_editing.js says what one holds
   suggested_charts: {},     // { "gold.games": [{ label, chart, fields, opts }] }, offered before the page's own suggestions
   // notes and colors on charts
   season_notes: [],         // [{ season, label, date }]: dotted lines; "date" is the day it began, for charts with dates along the bottom

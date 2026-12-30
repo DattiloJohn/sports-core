@@ -91,8 +91,10 @@ Chart.register({
     const hover = spec.mouse ? spec.items.findLastIndex(s => s.hit(e.x, e.y)) : -1;
     if (hover !== spec.hover || (hover >= 0 && e.type === "mousemove")) { spec.hover = hover; args.changed = true; }
   },
-  afterDraw(c) {
+  afterDraw(c) {   // also when its size changes or the mouse moves: in the colors it was made with
     const spec = c.$shapes; if (!spec) return;
+    const before = [lookInUse, themeInUse];
+    [lookInUse, themeInUse] = spec.colors;
     const { ctx, chartArea: area } = c, key = `${Math.round(area.width)}x${Math.round(area.height)}`;
     if (spec.key !== key) { spec.key = key; spec.items = spec.build(area, ctx); spec.hover = -1; }
     ctx.save();
@@ -106,6 +108,7 @@ Chart.register({
       ctx.fillStyle = token("--ink"); tip.forEach((t, i) => ctx.fillText(t, x + 8, y + 5 + i * chartPx(16)));
     }
     ctx.restore();
+    [lookInUse, themeInUse] = before;
   },
 });
 /** A chart with no axes whose marks `build(area, ctx)` returns as {draw(ctx, hovered), hit(x, y), tip: [lines]}. */
@@ -114,7 +117,7 @@ function shapeChart(build) {
   for (const s of Object.values(opts.scales)) s.display = false;
   opts.plugins.tooltip.enabled = false; opts.layout = { padding: 6 };
   const chart = new Chart(surface.canvas, { type: "scatter", data: { datasets: [] }, options: opts });
-  chart.$shapes = { build, items: [], hover: -1, key: "" };
+  chart.$shapes = { build, colors: [lookInUse, themeInUse], items: [], hover: -1, key: "" };
   chart.update("none");
   return chart;
 }

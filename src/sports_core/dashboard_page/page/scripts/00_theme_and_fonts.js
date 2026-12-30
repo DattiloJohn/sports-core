@@ -169,5 +169,8 @@ window.pageSettings = (() => {
   }
   apply();
   const usesGoogleFonts = () => chosenFonts().some(option => option[2]);
-  return { CHOICES, scale, set, reset, fontsLoaded, usesGoogleFonts, value: name => current[name] };
+  /** The CSS name of a font in the list; a Google font is loaded on its first use. */
+  const useFont = id => { const [, css, google] = SANS[id]; if (google) loadGoogle(google); return css; };
+  const fontOptions = [["", "The page’s own"], ...Object.entries(SANS).map(([id, [name]]) => [id, name])];
+  return { CHOICES, scale, useFont, fontOptions, set, reset, fontsLoaded, usesGoogleFonts, value: name => current[name] };
 })();

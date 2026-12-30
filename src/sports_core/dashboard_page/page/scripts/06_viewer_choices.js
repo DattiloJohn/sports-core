@@ -2,7 +2,7 @@
 // ---------------------------------------------------------------- state
 const OPT_DEFAULTS = {
   log: "off", markers: false, refMean: false, refPcts: "", gameNumber: false,
-  weight: "", transform: "none", index: false, compare: "", smooth: false, smoothWidth: 2, style: "points", hexBins: 30, overlay: "off", facet: "", playBy: "", teamColors: false,
+  weight: "", transform: "none", index: false, compare: "", smooth: false, smoothWidth: 2, style: "points", hexBins: 30, overlay: "off", facet: "", playBy: "", teamColors: false, look: null,
 };
 const FACETABLE = new Set(["histogram", "scatter", "line"]), PLAYABLE = new Set(["histogram", "scatter"]);
 let domainRows = null;   // rows whose range sets the bins of every panel or frame (null: the chart's own rows)

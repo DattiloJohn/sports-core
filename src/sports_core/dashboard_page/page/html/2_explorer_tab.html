@@ -25,10 +25,14 @@
         <div class="table-meta" id="filter-note">No filters: every row is used.</div>
       </div>
       <details class="group opt-details" id="options-card" hidden><summary>Chart options</summary><div class="group" id="options-body"></div></details>
+      <details class="group opt-details" id="look-card" hidden><summary>Title, axes and colors</summary><div class="group" id="look-body"></div>
+        <button type="button" class="link" id="look-reset" hidden>Back to the automatic title and axes</button></details>
     </div>
   </aside>
 
   <section class="stage">
+    <div class="card row" id="tile-bar" role="status" hidden><span id="tile-bar-text"></span>
+      <button type="button" class="primary" id="tile-save">Save to the dashboard</button><button type="button" class="ghost" id="tile-leave">Leave it as it was</button></div>
     <div class="card" id="chart-card">
       <div class="chart-head">
         <h2 id="chart-title">Loading</h2>
@@ -51,6 +55,7 @@
         <button type="button" class="ghost" id="dl-svg" hidden>Download SVG</button>
         <button type="button" class="ghost" id="copy-csv">Copy numbers (CSV)</button>
         <button type="button" class="ghost" id="copy-md">Copy as Markdown</button>
+        <button type="button" class="ghost" id="add-to-dashboard">Add to dashboard</button>
         <span class="table-meta" id="tools-note" role="status"></span>
       </div>
     </div>

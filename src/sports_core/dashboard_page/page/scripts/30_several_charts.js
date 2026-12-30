@@ -33,9 +33,10 @@ function missingColumns(spec) {
 }
 /**
  * Draw ``spec`` on ``surf``. ``extraFilters`` are added to the spec's own; with ``shareDomain`` the bins of every
- * panel come from the rows that pass the spec's own filters only, so panels are comparable.
+ * panel come from the rows that pass the spec's own filters only, so panels are comparable. Nothing is drawn, and null
+ * returned, when ``wanted`` says the drawing has been overtaken by a newer one.
  */
-async function drawSpec(spec, surf, { extraFilters = [], shareDomain = false, admit } = {}) {
+async function drawSpec(spec, surf, { extraFilters = [], shareDomain = false, admit, wanted = () => true } = {}) {
   const s = structuredClone(spec), own = (s.filters || []).length;
   s.filters = [...(s.filters || []), ...extraFilters];
   const gone = missingColumns(s);
@@ -45,6 +46,7 @@ async function drawSpec(spec, surf, { extraFilters = [], shareDomain = false, ad
   if (tooWide) throw new ChartMessage(extraFilters.length ? `${tooWide} Clearing the linked selection frees columns too.` : tooWide);
   admit?.(TABLES.get(s.table), names);
   const cols = await loadColumns(TABLES.get(s.table), names);
+  if (!wanted()) return null;
   return withSpec(s, surf, () => {
     ensureFields();
     const rows = meta().rows;
@@ -77,7 +79,8 @@ async function drawFacets(keep) {
   if (present.length > MAX_FACETS) throw new ChartMessage(`${column} has ${present.length} values; small multiples draw at most ${MAX_FACETS} panels. Filter it, or choose a column with fewer values.`);
   if (info.role === "category" && present.some(v => String(v).includes(","))) throw new ChartMessage(`${column} has values with commas, which a filter cannot select one at a time.`);
   present.sort((a, b) => (typeof a === "number" ? a - b : String(a).localeCompare(String(b))));
-  const spec = specOf(); spec.opts.facet = "";
+  const spec = specOf(), { title } = lookOf(spec);
+  spec.opts = { ...withLook(spec, { title: "" }), facet: "" };   // a title of the viewer's belongs over the panels, not in each
   clearFacets(); destroyChart(); showSurface("none");
   $("facets").hidden = false;
   const panels = present.map(value => {
@@ -98,7 +101,8 @@ async function drawFacets(keep) {
   shareAxes(good.map(d => d.surf.chart).filter(Boolean));
   const first = good[0].out;
   return {
-    title: `${first.title}, one panel per ${column}`,
+    title: title || `${first.title}, one panel per ${column}`,
+    auto: { ...first.auto, title: `${first.title}, one panel per ${column}` },
     note: `${counted(keep.length, "row")} pass the filters · ${panels.length} panels on shared axes${good.length < panels.length ? ` · ${panels.length - good.length} without rows to draw` : ""}`,
     sql: good.map(d => `-- Panel: ${column} = ${d.value}\n${d.out.sql}`).join("\n\n"),
     noPicture: true,
@@ -164,6 +168,7 @@ function drawPlayFrame(cols, keep) {
     chart.options.scales.y.min = 0; chart.options.scales.y.max = histogramPeak(cols, keep, frames, by) * 1.05;
     chart.update("none");
   }
+  if (chart && lookOf(state).for) { applyRanges(chart, lookOf(state), out.auto.axes); chart.update("none"); }   // the viewer's own range wins
   $("play-bar").hidden = false;
   $("play-slider").max = String(frames.length - 1); $("play-slider").value = String(play.index);
   $("play-label").textContent = `${o.playBy} = ${fmt(value)} · frame ${play.index + 1} of ${frames.length} · bins and axes are fixed to all ${frames.length} frames`;

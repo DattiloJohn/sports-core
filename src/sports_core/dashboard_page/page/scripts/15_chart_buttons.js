@@ -49,15 +49,17 @@ function wrapLines(ctx, text, width) {
   if (line) lines.push(line);
   return lines;
 }
+/** What the buttons under the Explorer's chart save: the chart on show, its title and numbers, and where to say so. */
+const chartOnShow = () => ({ surf: surface, out: lastOut, title: $("chart-title").textContent, stem: fileStem(), say: toolsNote });
 /** The chart's picture with its title, note and legend, on the page's background: a canvas ready to save. */
-function pictureCanvas(source, width, height) {
+function pictureCanvas(source, width, height, { out: drawn, title }) {
   const scale = width / Math.max(1, source.clientWidth || width) || 1;
   const px = n => n * scale, pad = px(12);
   const measure = document.createElement("canvas").getContext("2d");
   const noteFont = `${px(12)}px ${token("--body")}`;
   measure.font = noteFont;
-  const noteLines = wrapLines(measure, lastOut?.note || "", width - 2 * pad);
-  const legend = lastOut?.legend && lastOut.legend.length > 1 ? lastOut.legend : [];
+  const noteLines = wrapLines(measure, drawn?.note || "", width - 2 * pad);
+  const legend = drawn?.legend && drawn.legend.length > 1 ? drawn.legend : [];
   const head = pad + px(20) + noteLines.length * px(16) + px(6);
   const foot = legend.length ? px(26) : px(6);
   const out = document.createElement("canvas");
@@ -65,7 +67,7 @@ function pictureCanvas(source, width, height) {
   const ctx = out.getContext("2d");
   ctx.fillStyle = token("--surface"); ctx.fillRect(0, 0, out.width, out.height);
   ctx.textBaseline = "top"; ctx.fillStyle = token("--ink"); ctx.font = `600 ${px(15)}px ${token("--body")}`;
-  ctx.fillText($("chart-title").textContent, pad, pad);
+  ctx.fillText(title, pad, pad);
   ctx.fillStyle = token("--muted"); ctx.font = noteFont;
   noteLines.forEach((l, i) => ctx.fillText(l, pad, pad + px(20) + i * px(16)));
   let x = pad;
@@ -77,23 +79,23 @@ function pictureCanvas(source, width, height) {
   });
   return { canvas: out, top: head };
 }
-async function downloadPng() {
-  const chart = surface.chart, svg = !surface.heat.hidden && surface.heat.querySelector("svg.plot");
-  if (chart && !surface.box.hidden) {
-    const { canvas, top } = pictureCanvas(surface.canvas, surface.canvas.width, surface.canvas.height);
-    canvas.getContext("2d").drawImage(surface.canvas, 0, top);
-    canvas.toBlob(blob => { saveFile(blob, `${fileStem()}.png`); toolsNote("Saved a PNG."); });
+function downloadPng(shown = chartOnShow()) {
+  const { surf, stem, say: tell } = shown, svg = !surf.heat.hidden && surf.heat.querySelector("svg.plot");
+  if (surf.chart && !surf.box.hidden) {
+    const { canvas, top } = pictureCanvas(surf.canvas, surf.canvas.width, surf.canvas.height, shown);
+    canvas.getContext("2d").drawImage(surf.canvas, 0, top);
+    canvas.toBlob(blob => { saveFile(blob, `${stem}.png`); tell("Saved a PNG."); });
   } else if (svg) {
     const box = svg.getBoundingClientRect(), scale = 2;
     const image = new Image();
     image.onload = () => {
-      const { canvas, top } = pictureCanvas(svg, Math.round(box.width * scale), Math.round(box.height * scale));
+      const { canvas, top } = pictureCanvas(svg, Math.round(box.width * scale), Math.round(box.height * scale), shown);
       canvas.getContext("2d").drawImage(image, 0, top, Math.round(box.width * scale), Math.round(box.height * scale));
-      canvas.toBlob(blob => { saveFile(blob, `${fileStem()}.png`); toolsNote("Saved a PNG."); });
+      canvas.toBlob(blob => { saveFile(blob, `${stem}.png`); tell("Saved a PNG."); });
     };
-    image.onerror = () => toolsNote("The browser could not draw this chart to a picture.");
+    image.onerror = () => tell("The browser could not draw this chart to a picture.");
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(standaloneSvg(svg))}`;
-  } else toolsNote("This view has no picture to save: use Copy numbers.");
+  } else tell("This view has no picture to save: copy its numbers instead.");
 }
 /** The chart's own SVG with the page's colors written into it, so it draws the same alone. */
 function standaloneSvg(svg) {
@@ -116,7 +118,7 @@ function downloadSvg() {
   saveFile(new Blob([doc], { type: "image/svg+xml" }), `${fileStem()}.svg`);
   toolsNote("Saved an SVG.");
 }
-$("dl-png").addEventListener("click", downloadPng);
+$("dl-png").addEventListener("click", () => downloadPng());
 $("dl-svg").addEventListener("click", downloadSvg);
 
 // -------- brush: drag across a chart to filter to that range; the range becomes an ordinary filter

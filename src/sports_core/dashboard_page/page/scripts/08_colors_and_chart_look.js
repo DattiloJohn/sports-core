@@ -1,10 +1,15 @@
 /* Gives every chart the same look: its colors, its text, its tooltips, and how a chart is split into
    several colors (one line for each team, for example). */
 // ---------------------------------------------------------------- colors & chart.js
-function token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+let themeInUse = {}, colorsUsed = 0;   // while a chart is being drawn: the theme colors its background replaces, and how many series colors it asked for
+function token(name) { return themeInUse[name] || getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 const tooltipColors = () => ({ backgroundColor: token("--surface"), titleColor: token("--ink"), bodyColor: token("--ink-2"), borderColor: token("--rule"), borderWidth: 1 });
-/** Series `i` of `count`; a lone series takes the theme's single-series color. */
-function seriesColor(i, count) { return i < 0 ? token("--muted") : token(count === 1 ? "--single" : `--s${(i % 8) + 1}`); }
+/** Series `i` of `count`: the viewer's color for it, or the theme's. A lone series has a color of its own in the theme. */
+function seriesColor(i, count) {
+  if (i < 0) return token("--muted");
+  colorsUsed = Math.max(colorsUsed, Math.min(8, i + 1));
+  return lookInUse[`color${(i % 8) + 1}`] || token(count === 1 ? "--single" : `--s${(i % 8) + 1}`);
+}
 function alpha(color, a) {
   const m = color.match(/^#([0-9a-f]{6})$/i);
   if (!m) return color;
