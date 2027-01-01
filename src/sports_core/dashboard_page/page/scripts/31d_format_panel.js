@@ -220,15 +220,23 @@ async function takePicture(file) {
   if (src.length > IMAGE_CHARACTERS) throw new Error("this picture is too detailed to keep: give its web address, or a smaller one");
   changeTile(dash.selected, t => ({ ...t, src, alt: t.alt || file.name.replace(/\.\w+$/, "") }));
 }
-/** Gives every tile the style of this one; the tile then follows the dashboard like the others. */
+/** A tile without the colors and lines chosen for its own chart; its title and axes stay. */
+function withoutChartStyle(tile) {
+  if (!tile.spec?.opts.look) return tile;
+  return { ...tile, spec: { ...tile.spec, opts: withLook(tile.spec, Object.fromEntries(CHART_STYLE.map(c => [c.key, ""]))) } };
+}
+/** Gives every tile the style of this one: the dashboard takes it, and the others drop their own choices for all that this kind of
+    tile has. What only they have, such as the arrows of a number, stays. */
 function styleAllLike(tile) {
-  const look = tile.kind === "chart" ? cleanStyle(tile.spec.opts.look, CHART_STYLE) : {};
-  changeDashboard(d => { d.style = { ...d.style, ...cleanStyle(tile.style, TILE_CONTROLS), ...look }; });
+  const drawn = tile.kind === "chart" && !TABLE_CHARTS.has(tile.spec.chart), look = drawn ? cleanStyle(tile.spec.opts.look, CHART_STYLE) : {};
+  const shared = new Set(styledParts(tile).flatMap(([, controls]) => controls.map(c => c.key)));
+  const follow = t => ({ ...(drawn ? withoutChartStyle(t) : t), style: Object.fromEntries(Object.entries(t.style ?? {}).filter(([key]) => !shared.has(key))) });
+  changeDashboard(d => {
+    d.style = { ...d.style, ...cleanStyle(tile.style, TILE_CONTROLS), ...look };
+    d.tiles = d.tiles.map(t => (t.id === tile.id ? t : follow(t)));
+  });
 }
-function clearStyle(tile) {
-  const none = Object.fromEntries(CHART_STYLE.map(c => [c.key, ""]));
-  changeTile(tile.id, ({ style, ...t }) => (t.kind === "chart" ? { ...t, spec: { ...t.spec, opts: withLook(t.spec, none) } } : t));
-}
+const clearStyle = tile => changeTile(tile.id, ({ style, ...t }) => withoutChartStyle(t));
 function addNumber() {
   const table = dashboardColumns(openDashboard().tiles)[0]?.table ?? (TABLES.has(state.table) && state.table !== QUERY_TABLE ? state.table : EXAMPLE_TABLE);
   addTiles([makeTile("number", { title: "", table, agg: "count", column: "", by: "", target: "", better: "higher", format: "auto" })]);

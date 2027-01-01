@@ -27,7 +27,10 @@
 /* A font chosen for the dashboard: words take it here, not from the page around it. */
 #dashboard-panel [style*="--body"] { font-family: var(--body); }
 #dashboard-panel [style*="--display"] :is(h2, h3, h4) { font-family: var(--display); }
-.dash-paper { width: 700px; }   /* while the height of the words on paper is measured */
+/* On paper a dashboard is as wide as on a screen, then made smaller to fit the 700px of a sheet: at that width itself, tables lose
+   columns and charts lose labels. */
+:root { --paper-width: 1300px; }
+.dash-paper { width: var(--paper-width); }   /* while the height of the words on paper is measured */
 .dash-painted { padding: 16px; border-radius: 10px; }
 /* Not seen: stand-in tiles the Format panel reads the theme's sizes off. */
 .dash-sample { position: absolute; left: -9999px; top: 0; width: 400px; visibility: hidden; }
@@ -125,7 +128,9 @@
   .dash-format { position: fixed; inset: auto 0 0 0; top: auto; z-index: 20; max-height: 44vh; box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25); }
   :is(.format-part, .format-section) > .group { grid-template-columns: repeat(auto-fill, minmax(calc(210px * var(--text-scale)), 1fr)); align-items: end; }
 }
-@media screen and (max-width: 800px) {   /* one tile under the other */
+@media screen and (max-width: 800px) {   /* one tile under the other; the bar's menu opens from the bar's right end, wherever its button has wrapped to */
+  .dash-bar { position: relative; }
+  .dash-bar .dash-menu { position: static; }
   .dash-grid:not(.dash-paper) .dash-tile { grid-column: 1 / -1; }
 }
 @media print {   /* only the open dashboard, for "Save as PDF" */
@@ -133,5 +138,6 @@
   body:has(#dashboard-panel:not([hidden])) :is(.masthead, .tabs, .dash-bar, #dash-note, .dash-filters button, .dash-menu, .dash-tools, .dash-slots, .dash-grip, .dash-resize, .dash-format, [contenteditable]:empty) { display: none; }
   .dash-tile { break-inside: avoid; }
   #dash-main.formatting { display: block; }
-  .dash-box canvas { max-width: 100%; height: auto !important; }   /* paper is narrower than the window: keep the shape */
+  #dash-page { width: var(--paper-width); zoom: calc(700 / 1300); }
+  .dash-box canvas { max-width: 100%; height: auto !important; }   /* where the tile is narrower than on the screen: keep the shape */
 }

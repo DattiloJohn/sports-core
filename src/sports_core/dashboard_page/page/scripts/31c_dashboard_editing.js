@@ -25,7 +25,8 @@ function stepBack(from, to) {
   if (!now || !then) return;
   if (!storeDashboard(now, then)) { from.push(then); return; }
   to.push(now);
-  dash.filters = withValues(then.filters, dash.filters);
+  // a step that changed the filters shows them as they were; any other leaves the values on show alone
+  dash.filters = sameJson(now.filters, then.filters) ? withValues(then.filters, dash.filters) : then.filters;
   history.replaceState(null, "", dashAddress());   // a step may bring back another name
   showDashboard();
 }
@@ -182,7 +183,7 @@ function goToTab(name, address) {
 }
 /** Shows a tile's chart on the Explorer, as it is filtered now, or as it is stored when it is to be changed. */
 function openTile(tile, change) {
-  const spec = change ? structuredClone(tile.spec) : tileSpec(tile);
+  const spec = change ? structuredClone(tile.spec) : drilledSpec(tile);
   if (!change) spec.filters.push(...filtersOn(tile).used);
   if (!TABLES.has(spec.table) || !CHARTS[spec.chart] || missingColumns(spec).length) { dashNote("This chart cannot be opened: its table, a column or its kind of chart is not on this page."); return; }
   goToTab("explorer", "");
@@ -246,10 +247,18 @@ async function saveView() {
 function deleteDashboard() {
   const gone = openDashboard();
   if (!writeDashboards(localDashboards().filter(e => e.name !== gone.name))) { dashNote(DASH_FULL); return; }
-  if (readyOnes().some(r => r.name === gone.name)) { chooseDashboard(gone.name); dashNote("This is the original again."); return; }
+  const original = readyOnes().some(r => r.name === gone.name);
   dash.removed = gone;
-  chooseDashboard("");
-  dashNote(`Deleted “${esc(gone.name)}”. <button type="button" class="link" data-dash="undelete">Undo</button>`);
+  chooseDashboard(original ? gone.name : "");
+  dashNote(`${original ? "This is the original again." : `Deleted “${esc(gone.name)}”.`} <button type="button" class="link" data-dash="undelete">Undo</button>`);
+}
+/** Brings back the dashboard deleted last. A changed ready-made one takes its original's place again. */
+function undeleteDashboard() {
+  const back = dash.removed; if (!back) return;
+  const made = { ...back, name: freeName(back.name, localDashboards().map(e => e.name)) };
+  if (!storeDashboard(null, made)) return;
+  dash.removed = null;
+  chooseDashboard(made.name);
 }
 /** The name a filter is shown under, and whether it takes one value from a menu. */
 async function nameFilter(place) {
@@ -287,12 +296,7 @@ const DASH_ACTIONS = {
     if (storeDashboard(null, made)) chooseDashboard(made.name);
   },
   unview: () => { const name = dash.view; dash.view = ""; changeDashboard(d => { d.views = d.views.filter(v => v.name !== name); }); history.replaceState(null, "", dashAddress()); },
-  undelete: () => {
-    const back = dash.removed; if (!back) return;
-    dash.removed = null;
-    const made = { ...back, name: freeName(back.name, allDashboards().map(e => e.name)) };
-    if (storeDashboard(null, made)) chooseDashboard(made.name);
-  },
+  undelete: undeleteDashboard,
 };
 /** The filter values chosen now. While editing they become the dashboard's own, which everyone starts with. */
 function setFilters(filters) {
@@ -305,9 +309,13 @@ const LOOK_MENU = [["explore", "Open on the Explorer", "chart"], ["source", "How
 const placeOf = id => openDashboard().tiles.findIndex(t => t.id === id);
 const moveTile = (id, by) => changeDashboard(d => { d.tiles = movedTile(d.tiles, id, placeOf(id) + by); });
 const resizeTile = (id, [w, h]) => changeTile(id, t => resizedTile(t, t.w + w, t.h + h));
+function duplicateTile(tile) {
+  if (openDashboard().tiles.length >= MAX_TILES) { dashNote(`Not duplicated: a dashboard holds ${MAX_TILES} tiles.`); return; }
+  changeDashboard(d => { d.tiles.splice(placeOf(tile.id) + 1, 0, { ...structuredClone(tile), id: newTileId() }); });
+}
 const TILE_ACTIONS = {
   format: ({ tile }) => selectTile(tile.id), styleAll: ({ tile }) => styleAllLike(tile), unstyle: ({ tile }) => clearStyle(tile), change: ({ tile }) => openTile(tile, true), explore: ({ tile }) => openTile(tile, false),
-  copy: ({ tile }) => changeDashboard(d => { if (d.tiles.length < MAX_TILES) d.tiles.splice(placeOf(tile.id) + 1, 0, { ...structuredClone(tile), id: newTileId() }); }),
+  copy: ({ tile }) => duplicateTile(tile),
   delete: ({ tile }) => { changeDashboard(d => { d.tiles = d.tiles.filter(t => t.id !== tile.id); }); dashNote("Deleted the tile. Undo brings it back."); },
   earlier: ({ tile }) => moveTile(tile.id, -1), later: ({ tile }) => moveTile(tile.id, 1),
   numbers: showTileNumbers, source: showTileSource, full: ({ node }) => node.requestFullscreen(),
@@ -332,6 +340,7 @@ function buildDashboardTab(panel) {
     else if (target.dataset.unfilter) setFilters(dash.filters.toSpliced(Number(target.dataset.unfilter), 1));
     else if (target.dataset.apply) {
       const place = Number(target.dataset.apply), values = [...target.parentElement.querySelectorAll(".dash-list input:checked")].map(i => i.value);
+      target.closest("details").open = false;
       setFilters(dash.filters.map((f, i) => (i === place ? { ...f, values } : f)));
     }
   });
@@ -341,8 +350,9 @@ function buildDashboardTab(panel) {
     else if (target.id === "dash-add-filter" && target.value) { const [role, ...name] = target.value.split("|"); setFilters([...dash.filters, { column: name.join("|"), role }]); }
     else if (target.id === "dash-file" && target.files[0]) { loadDashboardFile(target.files[0]); target.value = ""; }
     else if (target.dataset.one) setFilters(dash.filters.map((f, i) => (i === Number(target.dataset.one) ? oneValue(f, target.value) : f)));
-    else if (target.dataset.range) setFilters(dash.filters.map((f, i) => (i === Number(target.dataset.range) ? { ...f, [target.dataset.end]: target.value } : f)));
+    else if (target.dataset.range && (target.type !== "date" || isTypedOut(target.value))) setFilters(dash.filters.map((f, i) => (i === Number(target.dataset.range) ? { ...f, [target.dataset.end]: target.value } : f)));
   });
+  panel.addEventListener("focusout", ({ target }) => { if (target.dataset.range) target.value = rangeValue(target); });   // a year left half typed
   panel.addEventListener("input", ({ target }) => {
     if (target.matches("[data-find]")) narrowList(target);
     else if (target.type === "search" && target.closest(".dash-values")) runAction(() => fillValues(target.closest(".dash-values"), target.value));
@@ -362,7 +372,8 @@ function buildDashboardTab(panel) {
   const unmark = () => grid.querySelectorAll(".drop-before, .drop-after").forEach(n => n.classList.remove("drop-before", "drop-after"));
   grid.addEventListener("pointerdown", e => { const tile = e.target.closest(".dash-grip")?.closest(".dash-tile"); if (tile) tile.draggable = true; });
   grid.addEventListener("pointerup", e => { const tile = e.target.closest(".dash-tile"); if (tile) tile.draggable = false; });
-  grid.addEventListener("dragstart", e => { dragged = e.target.closest(".dash-tile"); dragged.classList.add("dragged"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragged.dataset.id); });
+  // a picture, a link or marked words can be dragged too: only a tile held by its grip is moved
+  grid.addEventListener("dragstart", e => { if (!dash.editing || !e.target.matches?.(".dash-tile")) return; dragged = e.target; dragged.classList.add("dragged"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragged.dataset.id); });
   grid.addEventListener("dragover", e => { const at = dropPlace(e); if (!at) return; e.preventDefault(); unmark(); at.over.classList.add(at.after ? "drop-after" : "drop-before"); });
   grid.addEventListener("drop", e => {
     const at = dropPlace(e); if (!at) return;
@@ -393,8 +404,9 @@ function buildDashboardTab(panel) {
   listenToFormat($("dash-format"));
   listenInPlace(panel);
   new ResizeObserver(placeTiles).observe(grid);
-  addEventListener("beforeprint", () => { grid.classList.add("dash-paper"); placeTiles(); grid.classList.remove("dash-paper"); });   // paper is narrower: more lines
-  addEventListener("afterprint", placeTiles);
+  const fitTiles = () => { placeTiles(); dash.cards.forEach(fitChart); };
+  addEventListener("beforeprint", () => { grid.classList.add("dash-paper"); fitTiles(); grid.classList.remove("dash-paper"); });   // other widths have other lines
+  addEventListener("afterprint", fitTiles);
   document.fonts.addEventListener("loadingdone", redrawDashboard);
 
   const asked = () => new URLSearchParams(location.hash.slice(1));

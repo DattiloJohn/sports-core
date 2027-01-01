@@ -44,13 +44,17 @@ const chosenOn = tile => dash.picked.get(tile.id)?.[0] ?? dash.filters.find(f =>
 const chartUnder = tile => cleanStyle({ ...inkOn(groundOf(tile, dash.style)), font: dash.style.wordFont, ...dash.style }, CHART_STYLE);
 /** A tile's chart as it is drawn: at the level drilled to, one chart, from a sample of the points. */
 function tileSpec(tile) {
+  const spec = drilledSpec(tile), look = { ...chartUnder(tile), ...spec.opts.look };   // the dashboard's colors, under the chart's own
+  const { rowSpace, tableSize, plainHeads } = tileStyle(tile, dash.style);
+  spec.opts = { ...spec.opts, table: { row: ROW_SPACE[rowSpace], size: tableSize, plain: plainHeads, formats: tile.formats ?? {} }, look: Object.keys(look).length ? look : null, theme: { ...themeOn(groundOf(tile, dash.style)), ...(dash.style.wordFont ? { "--body": pageSettings.useFont(dash.style.wordFont) } : {}) }, facet: "", playBy: "", style: spec.opts.style === "canvas" ? "points" : spec.opts.style ?? "points" };
+  return spec;
+}
+/** A tile's chart at the level drilled to, with its own style and none of the dashboard's. */
+function drilledSpec(tile) {
   const spec = structuredClone(tile.spec), above = dash.drilled.get(tile.id) ?? [];
   if (above.length) spec.fields[drillField(spec)] = tile.drill[above.length - 1];
   if (above.length && spec.chart === "pivot") spec.fields.r2 = "";
   spec.filters = [...spec.filters, ...above.flat()];
-  const look = { ...chartUnder(tile), ...spec.opts.look };   // the dashboard's colors, under the chart's own
-  const { rowSpace, tableSize, plainHeads } = tileStyle(tile, dash.style);
-  spec.opts = { ...spec.opts, table: { row: ROW_SPACE[rowSpace], size: tableSize, plain: plainHeads, formats: tile.formats ?? {} }, look: Object.keys(look).length ? look : null, theme: { ...themeOn(groundOf(tile, dash.style)), ...(dash.style.wordFont ? { "--body": pageSettings.useFont(dash.style.wordFont) } : {}) }, facet: "", playBy: "", style: spec.opts.style === "canvas" ? "points" : spec.opts.style ?? "points" };
   return spec;
 }
 
@@ -174,6 +178,8 @@ function placeTiles() {
   setTall(stretchedRows(cards.map(card => ({ start: Math.round(card.node.offsetTop / FINE_ROW), tall: card.tile.h * steps, missing: missingRows(card) }))));
 }
 
+/** Gives a tile's chart the size of its tile now, for when Chart.js cannot see it: around printing. */
+const fitChart = ({ surf }) => surf.chart?.resize(surf.box.clientWidth, surf.box.clientHeight);
 /** Draws one tile. A newer drawing of the same tile, or its removal, overtakes this one. */
 async function drawTile(card) {
   const turn = ++card.turn, wanted = () => turn === card.turn, { tile, surf } = card, table = tileTable(tile);
@@ -184,6 +190,8 @@ async function drawTile(card) {
     if (table && !TABLES.has(table)) throw new ChartMessage(`${table} is not on this page. ${table.startsWith("model.") ? "Joined tables are kept in the browser they were made in." : ""}`);
     out = await DRAW_TILE[tile.kind](card, used, wanted);
     if (!wanted()) return;
+    // paper turns a dark page light, which draws it again there, where Chart.js takes the made-smaller size for the real one
+    if (matchMedia("print").matches) fitChart(card);
   } catch (error) {
     if (!wanted()) return;
     if (!(error instanceof ChartMessage)) console.error(error);
@@ -278,7 +286,7 @@ function listenToChart(card) {
     const row = e.target.closest("tr[data-keys]");
     if (row && (type === "click" || e.key === "Enter")) openRow(card, JSON.parse(row.dataset.keys)).catch(error => dashNote(esc(error.message)));
   });
-  attachBrush(canvas, () => card.surf.chart, found => pick(card.tile.id, found.map(f => ({ ...f, role: TABLES.get(card.tile.spec.table).columns.find(c => c.name === f.column)?.role }))));
+  attachBrush(canvas, () => (dash.editing ? null : card.surf.chart), found => pick(card.tile.id, found.map(f => ({ ...f, role: TABLES.get(card.tile.spec.table).columns.find(c => c.name === f.column)?.role }))));
 }
 /** Leaves only the chosen category in its color. */
 function fadeOthers(chart, label) {
@@ -330,39 +338,48 @@ const tileValues = ({ table, name }) => cached(`dash-values|${table}|${name}`, a
   return [...new Set(values.filter(v => v !== null))].sort(compareKeys);
 });
 const VALUES_SHOWN = 200;
+const rangeValue = ({ dataset: { range, end } }) => dash.filters[Number(range)]?.[end] ?? "";
+/** Shows the filters. The boxes on the page stay while the same filters are on show, so the one being typed in keeps the keyboard. */
 function renderFilterBar() {
-  const picked = [...dash.picked.values()].flat();
-  $("dash-filters").innerHTML = dash.filters.map((f, i) => {
+  const picked = [...dash.picked.values()].flat(), bar = $("dash-filters");
+  const html = dash.filters.map((f, i) => {
     const remove = dash.editing ? `<button type="button" class="link" data-unfilter="${i}" aria-label="Remove the filter ${esc(f.column)}">✕</button><button type="button" class="link" data-filter-look="${i}" aria-label="Name the filter ${esc(f.column)}">Change</button>` : "";
     const name = `<span class="dash-filter-name">${esc(filterName(f))}</span>`;
-    if (f.one) return `<div class="dash-filter">${name}<select data-one="${i}" aria-label="${esc(filterName(f))}"><option>${esc(f.values?.[0] ?? f.min ?? "All")}</option></select>${remove}</div>`;
+    if (f.one) return `<div class="dash-filter">${name}<select data-one="${i}" aria-label="${esc(filterName(f))}"></select>${remove}</div>`;
     if (f.role === "category") return `<div class="dash-filter">${name}<details class="dash-values" data-values="${i}"><summary><b>${f.values?.length ? esc(f.values.length > 2 ? `${f.values.length} chosen` : f.values.join(", ")) : "all"}</b></summary><div></div></details>${remove}</div>`;
-    const box = (end, word) => `<input type="${f.role === "date" ? "date" : "number"}" step="any" data-range="${i}" data-end="${end}" value="${esc(f[end] ?? "")}" placeholder="${word}" aria-label="${esc(f.column)} ${word}">`;
+    const box = (end, word) => `<input type="${f.role === "date" ? "date" : "number"}" step="any" data-range="${i}" data-end="${end}" placeholder="${word}" aria-label="${esc(f.column)} ${word}">`;
     return `<div class="dash-filter">${name}${box("min", "from")}–${box("max", "to")}${remove}</div>`;
-  }).join("") + (picked.length || firstFilters().length || dash.filters.some(filterIsSet) ? `<button type="button" class="ghost" id="dash-clear">${firstFilters().length ? "Reset" : "Clear"} ${picked.length ? "filters and choices" : "filters"}</button>` : "");
-  for (const select of $("dash-filters").querySelectorAll("[data-one]")) fillOne(select).catch(error => dashNote(esc(error.message)));
+  }).join("");
+  const clear = (picked.length || firstFilters().length || dash.filters.some(filterIsSet) ? `<button type="button" class="ghost" id="dash-clear">${firstFilters().length ? "Reset" : "Clear"} ${picked.length ? "filters and choices" : "filters"}</button>` : "");
+  if (bar.dataset.html !== html) bar.innerHTML = bar.dataset.html = html;
+  bar.querySelector("#dash-clear")?.remove();
+  bar.insertAdjacentHTML("beforeend", clear);
+  for (const input of bar.querySelectorAll("[data-range]")) if (input !== document.activeElement) input.value = rangeValue(input);
+  for (const select of bar.querySelectorAll("[data-one]")) fillOne(select).catch(error => dashNote(esc(error.message)));
 }
 const filterSource = filter => dashboardColumns(openDashboard()?.tiles ?? []).find(c => c.name === filter.column && c.role === filter.role);
 /** Fills the menu of a filter that takes one value; numbers such as years start with the highest. */
 async function fillOne(select) {
-  const filter = dash.filters[Number(select.dataset.one)], source = filterSource(filter); if (!source) return;
+  const filter = dash.filters[Number(select.dataset.one)], source = filterSource(filter), chosen = String(filter.values?.[0] ?? filter.min ?? "");
+  if (select.value !== chosen || !select.options.length) select.innerHTML = dashOptions([[chosen, chosen || "All"]], chosen);   // until its values are read
+  if (!source) return;
   const write = v => (filter.role === "date" ? fmtDate(v) : String(v)), values = await tileValues(source);
-  const chosen = String(filter.values?.[0] ?? filter.min ?? "");
   select.innerHTML = dashOptions([["", "All"], ...(filter.role === "category" ? values : values.toReversed()).map(v => [write(v), write(v)])], chosen);
 }
 /** A filter with one value chosen, or none for "". */
 const oneValue = ({ values, min, max, ...filter }, value) => ({ ...filter, ...(value === "" ? {} : filter.role === "category" ? { values: [value] } : { min: filter.role === "date" ? value : Number(value), max: filter.role === "date" ? value : Number(value) }) });
-/** Fills the list of a text filter, with what is chosen first; long lists show the matches of the search. */
-async function fillValues(details, search = "") {
+/** Fills the list of a text filter, with what is ticked first; long lists show the matches of the search. Without a `search` the
+    list has just been opened, and starts from the filter's own values. */
+async function fillValues(details, search) {
   const place = Number(details.dataset.values), filter = dash.filters[place], box = details.querySelector("div");
   const source = filterSource(filter);
   if (!source) { box.textContent = "No tile has this column any more."; return; }
-  const chosen = new Set(filter.values), all = await tileValues(source);
+  const all = await tileValues(source);
+  if (search === undefined) { details.ticked = new Set(filter.values); box.innerHTML = ""; }
+  const chosen = details.ticked, typed = (search ?? "").toLowerCase();
   if (!box.querySelector("input[type=search]")) box.innerHTML = `<input type="search" placeholder="Search values" aria-label="Search the values of ${esc(filter.column)}"><div class="dash-list"></div><button type="button" class="primary" data-apply="${place}">Apply</button>`;
-  const kept = new Set([...box.querySelectorAll(".dash-list input:checked")].map(i => i.value));
-  for (const i of box.querySelectorAll(".dash-list input:not(:checked)")) chosen.delete(i.value);
-  for (const v of kept) chosen.add(v);
-  const matches = all.filter(v => String(v).toLowerCase().includes(search.toLowerCase()) && !chosen.has(v)), left = VALUES_SHOWN - chosen.size;
+  for (const { value, checked } of box.querySelectorAll(".dash-list input")) chosen[checked ? "add" : "delete"](value);
+  const matches = all.filter(v => String(v).toLowerCase().includes(typed) && !chosen.has(v)), left = VALUES_SHOWN - chosen.size;
   box.querySelector(".dash-list").innerHTML = [...chosen, ...matches.slice(0, Math.max(0, left))].map(v => `<label class="check"><input type="checkbox" value="${esc(v)}"${chosen.has(v) ? " checked" : ""}>${esc(v)}</label>`).join("")
     + (matches.length > left ? `<span class="table-meta">${(matches.length - Math.max(0, left)).toLocaleString()} more: search for them</span>` : "");
 }
