@@ -604,3 +604,241 @@ const open = tiles.map(t => rowDetails(t).length);
 dash.editing = true;
 console.log(JSON.stringify([open, rowDetails(tile("table", "games")).length]));""")
     assert found == [[1, 0, 0, 0], 0]
+
+
+TILES, EDITING = "31b_dashboard_tiles.js", "31c_dashboard_editing.js"
+
+
+def dashboard_css() -> str:
+    return (PAGE_FOLDER / "styles" / "6a_dashboard.css").read_text(encoding="utf-8")
+
+
+def test_only_a_tile_held_by_its_grip_is_dragged_and_only_while_editing() -> None:
+    found = answers(f"""const heard = {{}}, moved = [], dash = {{ editing: false }};
+const grid = {{ addEventListener: (type, does) => {{ heard[type] = does; }} }};
+let dragged = null;
+{part(EDITING, '  grid.addEventListener("dragstart"', '  grid.addEventListener("dragover"')}
+const tile = {{ matches: s => s === ".dash-tile", classList: {{ add() {{}} }}, dataset: {{ id: "a" }} }};
+const picture = {{ matches: () => false, closest: () => tile }}, words = {{}};   // text has no matches()
+const start = (target, editing) => {{
+  dragged = null; dash.editing = editing;
+  heard.dragstart({{ target, dataTransfer: {{ setData() {{}} }} }});
+  return dragged === tile;
+}};
+console.log(JSON.stringify([start(picture, false), start(picture, true), start(words, false),
+  start(tile, false), start(tile, true)]));""")
+    assert found == [False, False, False, False, True]
+
+
+def test_undo_and_redo_show_the_filters_that_are_stored() -> None:
+    found = answers(f"""{CONTENTS}
+{part("23_saved_queries.js", "const sameJson", "const queryList")}
+const season = year => [{{ column: "season", role: "numeric", ...(year ? {{ min: year, max: year }} : {{}}) }}];
+const made = (name, year) => ({{ name, tiles: [], filters: season(year), views: [] }});
+let open = made("A", 2024);
+const dash = {{ past: [made("A", 2026)], future: [], filters: season(2024) }};
+const openDashboard = () => open, storeDashboard = (_, after) => {{ open = after; return true; }};
+const history = {{ replaceState() {{}} }}, dashAddress = () => "", showDashboard = () => {{}};
+{part(EDITING, "function stepBack", "function addTiles")}
+const shown = () => dash.filters[0]?.min ?? null, seen = [];
+stepBack(dash.past, dash.future); seen.push(shown());
+stepBack(dash.future, dash.past); seen.push(shown());
+open = made("A"); open.filters = []; dash.filters = []; dash.past = [made("A", 2024)];   // the filter was removed
+stepBack(dash.past, dash.future); seen.push(shown());
+open = made("New name", 2026); dash.filters = season(2023); dash.past = [made("A", 2026)];
+stepBack(dash.past, dash.future); seen.push(shown());   // a step about the name leaves the visit's own value
+console.log(JSON.stringify(seen));""")
+    assert found == [2026, 2024, 2024, 2023]
+
+
+FILTER_BAR = f"""{CONTENTS}
+const esc = String, dashNote = () => {{}}, firstFilters = () => [];
+const dash = {{ editing: false, picked: new Map(), filters: [] }};
+{part(TILES, "const rangeValue", "const filterSource")}
+"""
+
+
+def test_a_date_is_used_once_its_year_is_typed_and_the_boxes_stay_meanwhile() -> None:
+    found = answers(f"""{FILTER_BAR}
+const boxes = ["min", "max"].map(end => ({{ dataset: {{ range: "0", end }}, value: "" }}));
+let drawn = 0;
+const bar = {{ dataset: {{}}, set innerHTML(_) {{ drawn++; }}, querySelector: () => null, insertAdjacentHTML() {{}},
+  querySelectorAll: s => (s === "[data-range]" ? boxes : []) }};
+const $ = () => bar, document = {{ activeElement: boxes[0] }};
+const day = {{ column: "day", role: "date", max: "2022-01-01" }};
+const show = min => {{ dash.filters = [{{ ...day, min }}]; renderFilterBar(); }};
+show(); boxes[0].value = "typing"; show("2021-04-01");
+const typing = [drawn, boxes.map(b => b.value)];
+document.activeElement = null; show("2021-04-01");
+console.log(JSON.stringify([typing, drawn, boxes[0].value,
+  ["0002-04-01", "0202-04-01", "2021-04-01", ""].map(isTypedOut)]));""")
+    assert found == [
+        [1, ["typing", "2022-01-01"]],
+        1,
+        "2021-04-01",
+        [False, False, True, True],
+    ]
+    assert 'target.type !== "date" || isTypedOut(target.value)' in shared(EDITING)
+
+
+def test_an_unticked_value_stays_unticked_while_searching() -> None:
+    found = answers(f"""const esc = String, VALUES_SHOWN = 200;
+const dash = {{ filters: [{{ column: "team", values: ["Boston"] }}] }};
+const filterSource = () => ({{}}), tileValues = async () => ["Boston", "New York", "Yale"];
+{part(TILES, "/** Fills the list of a text filter", "/** Draws the whole tab again")}
+let lines = [], built = false;
+const list = {{ set innerHTML(html) {{
+  lines = [...html.matchAll(/value="([^"]+)"( checked)?/g)].map(m => ({{ value: m[1], checked: !!m[2] }}));
+}} }};
+const box = {{ set innerHTML(html) {{ built = !!html; lines = []; }},
+  querySelector: s => (s === ".dash-list" ? list : built ? {{}} : null), querySelectorAll: () => lines }};
+const details = {{ dataset: {{ values: "0" }}, querySelector: () => box }}, seen = [];
+const ticked = () => lines.filter(l => l.checked).map(l => l.value);
+await fillValues(details); seen.push(ticked());
+lines[0].checked = false;
+for (const typed of ["y", "ya"]) {{ await fillValues(details, typed); seen.push(ticked()); }}
+lines.find(l => l.value === "Yale").checked = true;
+await fillValues(details, "new"); seen.push(ticked());
+await fillValues(details); seen.push(ticked());   // opened again without Apply
+console.log(JSON.stringify(seen));""")
+    assert found == [["Boston"], [], [], ["Yale"], ["Boston"]]
+
+
+def test_putting_back_the_original_can_be_undone() -> None:
+    found = answers(f"""{CONTENTS}
+const esc = String, DASH_FULL = "", said = [], dash = {{ name: "Team", removed: null }};
+const ready = {{ name: "Team", tiles: [], ready: true }};
+let own = [{{ name: "Team", tiles: ["mine"] }}, {{ name: "Other", tiles: [] }}];
+const localDashboards = () => own, readyOnes = () => [ready], dashNote = words => said.push(words);
+const openDashboard = () => own.find(e => e.name === dash.name) ?? ready;
+const writeDashboards = list => {{ own = list; return true; }};
+const chooseDashboard = name => {{ dash.name = name || "Team"; }};
+const storeDashboard = (_, made) => {{ own = [...own, made]; return true; }};
+{part(EDITING, "function deleteDashboard", "/** The name a filter is shown under")}
+const seen = [];
+deleteDashboard(); seen.push(openDashboard().tiles, said[0].includes('data-dash="undelete"'));
+undeleteDashboard(); seen.push(openDashboard().tiles);
+dash.name = "Other"; deleteDashboard(); undeleteDashboard(); seen.push(own.map(e => e.name), dash.name);
+console.log(JSON.stringify(seen));""")
+    assert found == [[], True, ["mine"], ["Team", "Other"], "Other"]
+
+
+def test_the_bars_menu_opens_inside_a_narrow_screen() -> None:
+    css = dashboard_css()
+    narrow = css[css.index("@media screen and (max-width: 800px)") : css.index("@media print")]
+    # its box is placed from the bar, which is as wide as the page, not from a button that may have wrapped to the left
+    assert ".dash-bar { position: relative; }" in narrow
+    assert ".dash-bar .dash-menu { position: static; }" in narrow
+
+
+def test_a_dashboard_is_made_smaller_for_paper_and_not_cut() -> None:
+    css = dashboard_css()
+    wide = int(re.search(r"--paper-width: (\d+)px", css).group(1))  # type: ignore[union-attr]
+    sheet, whole = re.search(
+        r"zoom: calc\((\d+) / (\d+)\)", css[css.index("@media print") :]
+    ).groups()  # type: ignore[union-attr]
+    assert int(whole) == wide >= 1200  # as wide as on a screen, where every column and label fits
+    assert int(sheet) <= 717  # an A4 sheet between Chrome's own margins
+
+
+def test_a_chart_drawn_on_paper_gets_its_true_size() -> None:
+    found = answers(f"""{CONTENTS}
+let media = "screen", sizes = [];
+const matchMedia = asked => ({{ matches: asked === media }}), dash = {{ picked: new Map(), drilled: new Map() }};
+const tileTable = () => null, tileState = () => "", filtersOn = () => ({{ used: [], unused: [] }});
+const DRAW_TILE = {{ chart: async () => ({{}}) }}, paintCard = () => {{}}, placeTiles = () => {{}};
+const surf = {{ box: {{ clientWidth: 400, clientHeight: 300 }}, chart: {{ resize: (...size) => sizes.push(size) }} }};
+{part(TILES, "const fitChart", "  card.out = out;")}}}
+const card = {{ turn: 0, surf, tile: {{ kind: "chart" }} }};
+await drawTile(card); media = "print"; await drawTile(card);
+const heard = {{}}, addEventListener = (type, does) => {{ heard[type] = does; }}, on = new Set();
+const grid = {{ classList: {{ add: c => on.add(c), remove: c => on.delete(c) }} }};
+dash.cards = new Map([["a", card]]);
+surf.chart.resize = (...size) => sizes.push([...size, ...on]);
+{part(EDITING, "  const fitTiles", "  document.fonts")}
+heard.beforeprint(); heard.afterprint();
+console.log(JSON.stringify(sizes));""")
+    assert found == [[400, 300], [400, 300, "dash-paper"], [400, 300]]
+
+
+def test_a_chart_opened_on_the_explorer_leaves_the_dashboards_colors_behind() -> None:
+    found = answers(f"""{DRILL}
+dash.style = {{ bg: "#10233f", color1: "#ff8800" }};
+const home = {{ column: "venue", role: "category", values: ["Home"] }};
+dash.drilled.set("a", [[home]]);
+const own = {{ ...tile, spec: {{ ...tile.spec, opts: {{ look: {{ color2: "#00ff00" }} }} }} }};
+const spec = drilledSpec(own);
+console.log(JSON.stringify([spec.opts, spec.fields.r1, spec.filters.length,
+  Object.keys(tileSpec(own).opts.theme).length > 0]));""")
+    assert found == [{"look": {"color2": "#00ff00"}}, "team", 1, True]
+    assert "structuredClone(tile.spec) : drilledSpec(tile)" in shared(EDITING)
+
+
+def test_a_tile_with_a_column_of_its_own_moves_and_keeps_the_others_in_place() -> None:
+    found = answers(f"""{CONTENTS}
+const tiles = [["a", 1], ["b", 4], ["c", 7], ["d", 10]].map(([id, x]) => ({{ id, w: 3, x }}));
+const places = list => list.map(t => [t.id, t.x ?? 0]), once = movedTile(tiles, "a", 1);
+console.log(JSON.stringify([places(once), places(movedTile(tiles, "d", 2)),
+  places(movedTile(tiles, "a", -1)), places(movedTile(once, "a", 2))]));""")
+    assert found == [
+        [["b", 0], ["a", 0], ["c", 7], ["d", 10]],
+        [["a", 1], ["b", 4], ["d", 0], ["c", 0]],
+        [["a", 1], ["b", 4], ["c", 7], ["d", 10]],  # already first: nothing changes
+        [["b", 0], ["c", 0], ["a", 0], ["d", 10]],  # moved a second time
+    ]
+
+
+def test_one_tiles_style_reaches_the_tiles_that_had_their_own() -> None:
+    found = answers(f"""{CONTENTS}
+const withLook = (spec, changes) => ({{ ...spec.opts,
+  look: Object.fromEntries(Object.entries({{ ...spec.opts.look, ...changes }}).filter(([, v]) => v !== "")) }});
+const chart = (id, style, look) => ({{ id, kind: "chart", style, spec: {{ chart: "bar", opts: {{ look }} }} }});
+const board = {{ style: {{ gap: 20 }}, tiles: [chart("a", {{ bg: "#aa0000" }}, {{ color1: "#111111" }}),
+  chart("b", {{ bg: "#00aa00", titleColor: "#222222" }}, {{ color1: "#333333", title: "Mine" }}),
+  {{ id: "c", kind: "number", style: {{ bg: "#0000aa", arrows: "arrows" }} }}] }};
+const changeDashboard = edit => edit(board), changeTile = () => {{}};
+{part("31d_format_panel.js", "/** A tile without the colors", "function addNumber")}
+styleAllLike(board.tiles[0]);
+const [a, b, c] = board.tiles;
+console.log(JSON.stringify([board.style, a.style, b.style, b.spec.opts.look, c.style]));""")
+    assert found == [
+        {"gap": 20, "bg": "#aa0000", "color1": "#111111"},
+        {"bg": "#aa0000"},
+        {},
+        {"title": "Mine"},
+        {"arrows": "arrows"},  # a chart has no arrows to give
+    ]
+
+
+def test_dragging_across_a_chart_filters_nothing_while_editing() -> None:
+    found = answers(f"""const dash = {{ editing: false }}, listenToRows = () => {{}}, pick = () => {{}};
+let chartOf;
+const attachBrush = (_, getChart) => {{ chartOf = getChart; }}, node = {{ addEventListener() {{}} }};
+{part(TILES, "function listenToChart", "/** Leaves only the chosen category")}
+listenToChart({{ surf: {{ canvas: node, heat: node, chart: "chart" }}, tile: {{}} }});
+const looking = chartOf();
+dash.editing = true;
+console.log(JSON.stringify([looking, chartOf()]));""")
+    assert found == ["chart", None]
+
+
+def test_a_full_dashboard_says_why_a_tile_is_not_duplicated() -> None:
+    found = answers(f"""{CONTENTS}
+const said = [], board = {{ tiles: Array.from({{ length: 39 }}, (_, i) => ({{ id: String(i) }})) }};
+const openDashboard = () => board, placeOf = id => board.tiles.findIndex(t => t.id === id);
+let steps = 0;
+const dashNote = words => said.push(words), changeDashboard = edit => {{ steps++; edit(board); }};
+{part(EDITING, "function duplicateTile", "const TILE_ACTIONS")}
+duplicateTile(board.tiles[0]); duplicateTile(board.tiles[0]);
+console.log(JSON.stringify([board.tiles.length, steps, said]));""")
+    assert found == [40, 1, ["Not duplicated: a dashboard holds 40 tiles."]]
+
+
+def test_a_number_says_how_many_rows_had_a_value() -> None:
+    found = answers(f"""{CONTENTS}
+const cols = {{ season: [2001, 2001, 2001, 2002], won: [1, 0, null, null] }}, keep = [0, 1, 2, 3];
+const tile = {{ agg: "mean", column: "won", by: "season" }};
+const rows = (changes, kept = keep) => numberOf({{ ...tile, ...changes }}, cols, kept, "numeric").rows;
+console.log(JSON.stringify([rows({{}}, [0, 1, 2]), rows({{}}), rows({{ by: "" }}), rows({{ by: "", agg: "count" }}),
+  numberOf(tile, cols, [0, 1, 2], "numeric").value]));""")
+    assert found == [2, 0, 2, 4, 0.5]

@@ -195,10 +195,13 @@ function cleanDashboard(raw) {
   return { ...emptyDashboard(raw.name.trim().slice(0, 80), tiles), about: String(raw.about ?? ""), style: cleanStyle(raw.style, DASHBOARD_CONTROLS), filters: cleanFilters(raw.filters), views };
 }
 
-/** The tiles with the one called `id` at place `to`. */
+/** The tiles with the one called `id` at place `to`. A tile with a column of its own would stay where it is, so the moved tile and
+    those it passes give theirs up: each then follows the one before it. */
 function movedTile(tiles, id, to) {
-  const tile = tiles.find(t => t.id === id), others = tiles.filter(t => t !== tile);
-  return tile ? others.toSpliced(Math.max(0, Math.min(others.length, to)), 0, tile) : tiles;
+  const from = tiles.findIndex(t => t.id === id), place = between(to, 0, tiles.length - 1);
+  if (from < 0 || from === place) return tiles;
+  const passed = (t, i) => t.x && i >= Math.min(from, place) && i <= Math.max(from, place);
+  return tiles.toSpliced(from, 1).toSpliced(place, 0, tiles[from]).map((t, i) => (passed(t, i) ? { ...t, x: undefined } : t));
 }
 const resizedTile = (tile, w, h) => ({ ...tile, w: between(w, 2, TILE_COLUMNS), h: between(h, ...tileRows(tile.kind)) });
 
@@ -211,6 +214,8 @@ function filtersFor(columns, filters) {
 /** A view's or an address's filter values put into the dashboard's own filters; the other filters are cleared. */
 const sameColumn = (a, b) => a.column === b.column && a.role === b.role;
 const withValues = (filters, chosen) => filters.map(({ values, min, max, ...filter }) => ({ ...(chosen.find(f => sameColumn(f, filter)) ?? {}), ...filter }));
+/** Whether a date box holds a whole date or nothing. While a year is typed it reads 0002, 0020 and 0202 on the way to 2021. */
+const isTypedOut = date => date === "" || date >= "1000";
 const filterName = f => f.label || f.column;
 const describeFilter = f => `${filterName(f)} ${f.role === "category" ? f.values.length > 2 ? `(${f.values.length} chosen)` : `= ${f.values.join(", ")}`
   : f.min === f.max ? `= ${f.min}` : [f.min ? `from ${f.min}` : f.min === 0 ? "from 0" : "", f.max || f.max === 0 ? `to ${f.max}` : ""].filter(Boolean).join(" ")}`;
@@ -230,14 +235,15 @@ const untilStep = (filters, by) => filters.map(f => (f.column === by && f.min ==
 /** What a number tile shows: the measure over all rows, or at the last step of `by` with the step before and all of them. */
 function numberOf(tile, cols, keep, byRole) {
   const measured = rows => AGGREGATIONS[tile.agg].fn(tile.agg === "count" ? rows : rows.map(i => cols[tile.column][i]));
-  if (!tile.by) return { value: measured(keep), steps: [], rows: keep.length };
+  const used = rows => (tile.agg === "count" ? rows : rows.filter(i => finite(cols[tile.column][i]))).length;   // as charts count them
+  if (!tile.by) return { value: measured(keep), steps: [], rows: used(keep) };
   const steps = new Map(), month = bucketOf("date", "month"), times = cols[tile.by];
   for (const i of keep) {
     if (!finite(times[i])) continue;
     const step = byRole === "date" ? month(times[i]) : times[i], rows = steps.get(step);
     if (rows) rows.push(i); else steps.set(step, [i]);
   }
-  const measuredSteps = [...steps].sort((a, b) => a[0] - b[0]).map(([step, rows]) => ({ step: byRole === "date" ? fmtDate(step, "month") : String(step), value: measured(rows), rows: rows.length }));
+  const measuredSteps = [...steps].sort((a, b) => a[0] - b[0]).map(([step, rows]) => ({ step: byRole === "date" ? fmtDate(step, "month") : String(step), value: measured(rows), rows: used(rows) }));
   const last = measuredSteps.at(-1);
   return { value: last?.value ?? null, step: last?.step, before: measuredSteps.at(-2), steps: measuredSteps, rows: last?.rows ?? 0 };
 }
