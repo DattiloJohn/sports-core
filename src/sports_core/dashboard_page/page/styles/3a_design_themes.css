@@ -1,0 +1,91 @@
+/* The Scorebook, Workstation and Contact sheet themes: shapes, spacing and where the title and tabs stand.
+   Their colors and fonts are in scripts/00_theme_and_fonts.js. --page is the ground behind the cards. */
+:root[data-theme="scorebook"] { --page: #f2f6ec; --corner: 0; }
+:root[data-theme="workstation"] { --page: #1a1c20; --corner: 3px; --single: #3fb8a6; --side: calc(96px * var(--text-scale)); }
+:root[data-theme="contact-sheet"] { --page: #e9ebef; --corner: 6px; --single: #6237cc; --side: calc(160px * var(--text-scale)); }
+
+/* What the three share */
+:root:is([data-theme="scorebook"], [data-theme="workstation"], [data-theme="contact-sheet"]) {
+  :is(.card, .table-wrap, .grid, .st-block, .ask, .compare, .filter, .model-part, .picker, .picker-pop, pre.sql, textarea, select,
+    .cm-editor.sql-editor, .dash-filters, button:is(.primary, .ghost), .segments button, .chart-groups button),
+  input:is([type="search"], [type="text"], [type="number"], [type="date"]) { border-radius: var(--corner); }
+  :is(input:is([type="search"], [type="text"], [type="number"], [type="date"]), select, textarea, .picker) { border-color: var(--muted); }
+  .eyebrow { font: 600 calc(13px * var(--text-scale))/1.3 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+  @media (min-width: 901px) {   /* the title, the facts and Settings in one line; Settings opens over the page */
+    .masthead { position: relative; display: flex; align-items: center; gap: 6px 20px; border-bottom: 0; padding: 0 calc(110px * var(--text-scale)) 0 0; }
+    .masthead h1 { margin-right: auto; }
+    .facts { min-width: 0; }
+    .settings { position: absolute; top: 0; right: 0; z-index: 40; padding: 5px 12px; }
+    .settings[open] { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3); }
+  }
+}
+
+/* Scorebook: a printed score sheet. Ruled boxes, fields that are a line to write on, the open tab in green ink. */
+:root[data-theme="scorebook"] {
+  h1 { font-size: calc(28px * var(--text-scale)); }
+  h2 { font-size: calc(21px * var(--text-scale)); }
+  h3 { font-size: calc(17px * var(--text-scale)); }
+  .masthead { margin-bottom: 12px; }
+  .tabs { gap: 0; box-shadow: none; border: solid var(--rule); border-width: 1.5px 0 0 1.5px; border-bottom: 3px double var(--muted); }
+  .tabs button { color: var(--ink); border: 0; border-right: 1.5px solid var(--rule); }
+  .tabs button:hover { background: var(--wash); }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+  .card { border-width: 1.5px; }
+  :is(input:is([type="search"], [type="text"], [type="number"], [type="date"]), select:not([multiple], [size]), .picker) {
+    border: 0; border-bottom: 1.5px solid var(--muted); background-color: transparent; font-weight: 600;
+  }
+  table.data :is(th, td) { border-right: 1px solid var(--table-rows-line, var(--table-line, var(--rule))); border-bottom-color: var(--table-rows-line, var(--table-line, var(--rule))); }
+  table.data :is(th, td):last-child { border-right: 0; }
+}
+
+/* Workstation: small gaps, close rows, and the tabs down the left edge. */
+:root[data-theme="workstation"] {
+  h1 { font-size: calc(18px * var(--text-scale)); }
+  h2 { font-size: calc(17px * var(--text-scale)); }
+  .card { padding: 12px; }
+  .rail { padding: 0; }
+  :is(.layout, .stage) { gap: 8px; }
+  table.data :is(th, td) { padding: 4px 7px; }
+}
+
+/* Contact sheet: white cards without edges on a gray table, and the tabs under the title on the left. */
+:root[data-theme="contact-sheet"] {
+  h1 { font-weight: 700; font-size: calc(21px * var(--text-scale)); }
+  .card { border-color: transparent; }
+  :is(button.ghost, .segments button):not([aria-pressed="true"]) { background: var(--surface); border-color: transparent; }
+  .card :is(button.ghost, .segments button):not([aria-pressed="true"]) { background: var(--wash); }
+  :is(button.ghost, .segments button):not([aria-pressed="true"]):hover { border-color: var(--muted); }
+  .dash-filters:not(:empty) { background: var(--surface); }
+}
+
+/* The tabs on the left, where the window has room for them. Not on paper, where there are no tabs. */
+@media screen and (min-width: 1101px) {
+  :root:is([data-theme="workstation"], [data-theme="contact-sheet"]) {
+    .app { position: relative; display: grid; grid-template: auto auto 1fr / var(--side) minmax(0, 1fr); }
+    .app > * { grid-column: 2; min-width: 0; }
+    .app > [role="tabpanel"] { grid-row: 3; }
+    .tabs { grid-column: 1; align-self: start; position: sticky; flex-flow: column nowrap; gap: 2px; margin: 0; box-shadow: none; overflow-y: auto; }
+    .tabs button { white-space: normal; border: 0; }
+  }
+  :root[data-theme="workstation"] {
+    body { padding: 0 max(12px, env(safe-area-inset-right, 0px)) 24px 0; }
+    .app { column-gap: 12px; }
+    .masthead { grid-row: 1 / 3; min-height: calc(44px * var(--text-scale)); margin: 0 0 8px; border-bottom: 1px solid var(--rule); }
+    .settings { top: 6px; }
+    .tabs { grid-row: 1 / 4; top: 0; height: 100vh; padding-top: 6px; background: var(--surface); border-right: 1px solid var(--rule); }
+    .tabs button { padding: 11px 8px; line-height: 1.2; font-weight: 500; border-left: 3px solid transparent; }
+    .tabs button[aria-selected="true"] { background: var(--page); border-left-color: var(--accent); font-weight: 600; }
+  }
+  :root[data-theme="contact-sheet"] {
+    body { padding: 20px max(22px, env(safe-area-inset-right, 0px)) 40px max(14px, env(safe-area-inset-left, 0px)); }
+    .app { gap: 0 16px; }
+    .masthead { display: contents; }
+    .masthead h1 { grid-area: 1 / 1; margin: 0 0 14px; padding-left: 10px; }
+    .facts { grid-area: 1 / 2; flex-wrap: wrap; align-self: center; margin: 0 calc(110px * var(--text-scale)) 14px 0; }
+    .left-out { grid-area: 2 / 2; margin-bottom: 10px; }
+    .tabs { grid-row: 3; top: 12px; max-height: calc(100vh - 24px); }
+    .tabs button { padding: 7px 10px; text-align: left; font-weight: 500; border-radius: 6px; }
+    .tabs button:hover { background: var(--surface); }
+    .tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  }
+}

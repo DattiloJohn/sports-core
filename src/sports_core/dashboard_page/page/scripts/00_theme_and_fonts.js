@@ -45,6 +45,9 @@ window.pageSettings = (() => {
   };
   // [name, mode, surface, wash, rule, grid, ink, ink-2, muted, accent, text on accent, reference line]
   const THEMES = {
+    "scorebook": ["Scorebook", "light", "#fafcf6", "#e7efdf", "#a3bda9", "#d3e0d0", "#17352a", "#35544a", "#4d695e", "#155a3f", "#fafcf6", "#b3372b"],
+    "workstation": ["Workstation", "dark", "#22252a", "#2c3037", "#393e46", "#2f333a", "#e6e8ec", "#c0c5cd", "#9aa1ac", "#3fb8a6", "#07211d", "#f08a7e"],
+    "contact-sheet": ["Contact sheet", "light", "#ffffff", "#eceef2", "#cfd4dc", "#e3e6eb", "#171a20", "#464c58", "#5f6673", "#6237cc", "#ffffff", "#c0392b"],
     "parchment": ["Parchment", "light", "#f2f3c3", "#e9dc9c", "#cdb565", "#e2dc9f", "#100e00", "#3f3200", "#66571c", "#7a5009", "#fffbe0", "#b3261e"],
     "parchment-dark": ["Parchment dark", "dark", "#272112", "#332a16", "#6a5828", "#4a3e1e", "#fbf3d9", "#eadfb5", "#c9b98c", "#eeb347", "#1a1200", "#ff8a7a"],
     "ember": ["Ember", "dark", "#191613", "#231f1b", "#322c26", "#262220", "#f5f1ec", "#c9c2ba", "#8f877e", "#fd761b", "#1a0d03", "#ff5c7a"],
@@ -64,11 +67,22 @@ window.pageSettings = (() => {
     "catppuccin-mocha": ["Catppuccin Mocha", "dark", "#1e1e2e", "#2c2c3f", "#45475a", "#313244", "#cdd6f4", "#bac2de", "#9399b2", "#89b4fa", "#1e1e2e", "#f38ba8"],
     "high-contrast-dark": ["High contrast dark", "dark", "#000000", "#1c1c1c", "#9e9e9e", "#3a3a3a", "#ffffff", "#f0f0f0", "#c8c8c8", "#6cb4ff", "#000000", "#ff6b6b"],
   };
+  // the fonts of a theme that has its own, used until the viewer picks others; written like the options in SANS
+  const FIGTREE = ["Figtree", 'Figtree, Arial, sans-serif', "Figtree:wght@400;500;600;700"];
+  const ROBOTO_CONDENSED = ["Roboto Condensed", '"Roboto Condensed", "Arial Narrow", sans-serif', "Roboto+Condensed:wght@400;500;600;700"];
+  const THEME_FONTS = {
+    "scorebook": { font: ["Barlow", 'Barlow, Arial, sans-serif', "Barlow:wght@400;500;600;700"],
+      heading: ["Barlow Condensed", '"Barlow Condensed", "Arial Narrow", sans-serif', "Barlow+Condensed:wght@500;600;700"] },
+    "workstation": { font: ROBOTO_CONDENSED, heading: ROBOTO_CONDENSED },
+    "contact-sheet": { font: FIGTREE, heading: FIGTREE },
+  };
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(", ");
   function themeRule(id, [, mode, surface, wash, rule, grid, ink, ink2, muted, accent, onAccent, ref]) {
     const tokens = { "--surface": surface, "--wash": wash, "--rule": rule, "--grid": grid, "--ink": ink,
       "--ink-2": ink2, "--muted": muted, "--accent": accent, "--accent-rgb": rgb(accent), "--on-accent": onAccent,
       "--ref": ref, ...MODE[mode] };
+    const fonts = THEME_FONTS[id];
+    if (fonts) Object.assign(tokens, { "--body": fonts.font[1], "--display": fonts.heading[1] });
     const body = Object.entries(tokens).map(([k, v]) => `${k}: ${v};`).join(" ");
     return `:root[data-theme="${id}"] { ${body} color-scheme: ${mode}; }`;
   }
@@ -79,7 +93,8 @@ window.pageSettings = (() => {
 
   const SIZE = { min: 70, max: 200, step: 5 };   // text size in percent
   const CHOICES = {
-    font: { label: "Font", variable: "--body", fallback: "plex", options: SANS },
+    font: { label: "Font", variable: "--body", fallback: "plex",
+      options: { ...SANS, plex: ["Theme’s own", SANS.plex[1]], plexsans: SANS.plex } },   // "plex" is what earlier visits saved
     heading: { label: "Heading font", variable: "--display", fallback: "archivo",
       options: { archivo: ["Theme’s own", '"Archivo", "Helvetica Neue", Arial, sans-serif'], ...SANS } },
     mono: { label: "Code and label font", variable: "--mono", fallback: "plex",
@@ -132,8 +147,10 @@ window.pageSettings = (() => {
     }
     return added.get(spec);
   }
+  /** The fonts in force: the viewer's, or the theme's own where the viewer picked none. */
   function chosenFonts() {
-    return ["font", "heading", "mono"].map(name => CHOICES[name].options[current[name]]);
+    return ["font", "heading", "mono"].map(name =>
+      (current[name] === CHOICES[name].fallback && THEME_FONTS[current.theme]?.[name]) || CHOICES[name].options[current[name]]);
   }
   async function fontsLoaded() {
     const fonts = chosenFonts().filter(option => option[2]);

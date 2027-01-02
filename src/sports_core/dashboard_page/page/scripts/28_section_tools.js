@@ -70,12 +70,27 @@ function dataTable(head, rows, foot = null, extraClass = "") {
 const chartHolder = label => `<div class="own-chart-box"><canvas role="img" aria-label="${esc(label)}"></canvas></div>`;
 const charts = new Map();   // the canvas's id, or its tab and place -> its Chart.js chart
 
+/** New charts get the font and text size chosen under Settings. */
+function useSettingsFont() { Object.assign(Chart.defaults.font, { family: token("--body"), size: chartPx(12) }); }
 /** Draws a chart on `canvas` in place of the last one drawn under `key`. */
 function drawOn(canvas, key, config) {
   charts.get(key)?.destroy();
-  Object.assign(Chart.defaults.font, { family: token("--body"), size: chartPx(12) });   // the font and text size chosen under Settings
+  useSettingsFont();
   charts.set(key, new Chart(canvas, config));
 }
+/** Gives a drawn chart the words, lines and tooltip of the theme now chosen. Its series keep their colors until it is drawn again. */
+function recolor(chart) {
+  const words = token("--ink-2"), { scales = {}, plugins = {} } = chart.options;
+  for (const scale of Object.values(scales)) {
+    for (const part of [scale.title, scale.ticks]) if (part) part.color = words;
+    if (scale.grid) scale.grid.color = token("--grid");
+    if (scale.border) scale.border.color = token("--rule");
+  }
+  if (plugins.legend?.labels) plugins.legend.labels.color = words;
+  if (plugins.tooltip) Object.assign(plugins.tooltip, tooltipColors());
+  chart.update("none");
+}
+afterRedraw.push(() => { useSettingsFont(); charts.forEach(recolor); });
 /** Draws a chart in a tab's first chartHolder(). For its second one, end with `place` 1, for the third 2, and so on. */
 function mountChart(panel, config, place = 0) {
   drawOn(panel.querySelectorAll(".own-chart-box canvas")[place], `${panel.id} ${place}`, config);

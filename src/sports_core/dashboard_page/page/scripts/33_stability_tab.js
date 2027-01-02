@@ -33,7 +33,7 @@ function buildStability(host) {
     ["th button", "th", LABEL],   // not its color, which marks the sorted column
     ["th", "th", ["background-color"]],
     [".panel", ".card", [...BOX, "background-image"]],
-    [":is(select, input[type=number])", "select", BOX],
+    [":is(select, input[type=number])", "select", [...BOX, "border-width"]],
     [".seg button", ".segments button", [...BOX, "color", "font-family", "font-weight"]],
     ['.seg button[aria-pressed="true"]', '.segments [aria-pressed="true"]', [...BOX, "color"]],
     [".plotbtn", ".ghost", [...BOX, "color"]],
