@@ -92,6 +92,19 @@ first lines say in plain words what each is for:
 **First theme.** A dashboard opened on this computer starts in GitHub Light; a published one starts in the theme its
 project built it with. A theme chosen in Settings stays in both.
 
+**Themes.** Every theme is one line of colors in `00_theme_and_fonts.js`. Five of them change more than colors: Parchment
+and Ember (`3_theme_details.css`), and Scorebook, Workstation and Contact sheet (`3a_design_themes.css`).
+
+| Theme | Look |
+|---|---|
+| Scorebook | light: ruled boxes, fields that are a line to write on, dark green for what is chosen |
+| Workstation | dark: small gaps and close rows, the tabs down the left edge |
+| Contact sheet | light: white cards on gray, purple for what is chosen, the title and tabs on the left |
+
+These three bring fonts of their own (`THEME_FONTS`), used until the viewer picks others in Settings. The tabs move to the left
+only in a window wider than 1,100 pixels. No theme moves or hides what is inside a tab. The colors of chart series and
+percentiles stay the same in every light theme, and in every dark one; only a chart's single series may take the theme's own color.
+
 **Tooltips and defaults.** Every setting says what it means on hover, or when the keyboard reaches it (`help` beside each
 control). A box with nothing chosen shows the value in force: the theme's size or color, the drawn chart's line width
 and axis range, or the dashboard's own choice.

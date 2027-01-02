@@ -2,7 +2,7 @@
    in 00_theme_and_fonts.js. */
 // ---------------------------------------------------------------- settings section
 const SETTINGS_HELP = {
-  theme: "The colors of the whole page.", font: "The font for the page’s text.", heading: "The font for headings.",
+  theme: "The look of the whole page: its colors and, in some themes, its fonts and where the tabs stand.", font: "The font for the page’s text.", heading: "The font for headings.",
   mono: "The font for code, labels and the numbers on chart axes.", size: "The size of all text, from 70 to 200 percent, in steps of 5.",
 };
 function renderSettings() {
@@ -34,9 +34,9 @@ function showSettings() {
 }
 /** CSS follows by itself; the chart, the rows grid and the editors measure text, so they are redrawn. */
 async function redrawForSettings(name) {
-  if (name === "theme") return;   // the theme watcher above redraws
+  if (name === "theme" && !pageSettings.usesGoogleFonts()) return;   // the theme watcher has redrawn; a web font may come later
   await pageSettings.fontsLoaded();
-  render(); renderBoard(); redrawDashboard();
+  rerender(); redrawDashboard();
   for (const editor of sqlEditors.values()) editor.view.requestMeasure();
 }
 

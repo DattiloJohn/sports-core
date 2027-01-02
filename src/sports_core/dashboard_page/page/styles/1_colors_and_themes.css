@@ -1,6 +1,7 @@
 /* The colors and fonts, each named once. These are the Light and Dark themes.
    The colors of the named themes, such as Parchment, are in scripts/00_theme_and_fonts.js;
-   Parchment and Ember also have a few of their own in 3_theme_details.css. */
+   Parchment and Ember also have a few of their own in 3_theme_details.css, and Scorebook, Workstation and
+   Contact sheet in 3a_design_themes.css. */
 /* Layout: a control rail on the left (stacks on top on phones), the chart stage on the right. Colors and fonts are named once here and used everywhere below. */
 :root {
   scrollbar-color: var(--rule) transparent;   /* inherited: every scrollbar follows the theme */

@@ -207,6 +207,61 @@ def test_links_buttons_and_sql_numbers_are_readable_in_every_theme() -> None:
         assert min(contrast(accent, other) for other in (surface, wash, on_accent)) >= 4.5
 
 
+def test_the_design_themes_are_readable_on_the_page_behind_the_cards() -> None:
+    """Scorebook, Workstation and Contact sheet name a page color, and words stand right on it."""
+    styles = (PAGE_FOLDER / "styles" / "3a_design_themes.css").read_text(encoding="utf-8")
+    pages = dict(re.findall(r':root\[data-theme="([a-z-]+)"\] \{ --page: (#\w+);', styles))
+    assert set(pages) == {"scorebook", "workstation", "contact-sheet"}
+    for theme, page in pages.items():
+        line = re.search(rf'^    "{theme}": \[(.*)\],$', THEMES, re.M)
+        assert line, theme
+        _, _, surface, wash, _, _, *words, _, _ = re.findall(r'"([^"]+)"', line[1])
+        assert len(words) == 4  # ink, second ink, muted words and links
+        assert (
+            min(contrast(word, ground) for word in words for ground in (page, surface, wash)) >= 4.5
+        )
+
+
+def test_the_design_themes_leave_a_pressed_button_its_color() -> None:
+    """A rule that paints every quiet button also painted "Done editing" white on white."""
+    styles = (PAGE_FOLDER / "styles" / "3a_design_themes.css").read_text(encoding="utf-8")
+    painted = [
+        line
+        for line in styles.splitlines()
+        if "button.ghost" in line and "{" in line and "radius" not in line
+    ]
+    assert painted
+    assert all(':not([aria-pressed="true"])' in line for line in painted)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_theme_brings_its_fonts_until_the_viewer_picks_others() -> None:
+    script = f"""const source = {json.dumps(THEMES)};
+const look = saved => {{
+  const links = [], own = {{}};
+  const head = {{ append: node => {{ if (node.href) links.push(node.href.match(/family=([^:]+)/)[1]); }} }};
+  const root = {{ dataset: {{ dashboard: "shop", firstTheme: "light", firstTextSize: "100" }},
+    setAttribute() {{}}, removeAttribute() {{}},
+    style: {{ setProperty: (name, value) => {{ own[name] = value; }},
+      removeProperty: name => {{ delete own[name]; }} }} }};
+  const window = {{ location: {{ hostname: "example.com" }} }};
+  new Function("window", "document", "localStorage", source)(window,
+    {{ documentElement: root, head, createElement: () => ({{}}) }}, {{ getItem: () => JSON.stringify(saved) }});
+  return [links, own["--body"] ?? "theme", window.pageSettings.usesGoogleFonts()];
+}};
+console.log(JSON.stringify([look({{ theme: "scorebook", font: "plex", heading: "archivo" }}),
+  look({{ theme: "scorebook", font: "arial", heading: "arial" }}),
+  look({{ theme: "scorebook", font: "plexsans", heading: "arial" }}),
+  look({{ theme: "nord", font: "plex" }})]));"""
+    plex = '"IBM Plex Sans", -apple-system, "Segoe UI", sans-serif'
+    assert run_node(script) == [
+        [["Barlow", "Barlow+Condensed"], "theme", True],
+        [[], "Arial, Helvetica, sans-serif", False],
+        [[], plex, False],
+        [[], "theme", False],
+    ]
+
+
 def run_node(script: str) -> object:
     """What the script prints, run by node and read as JSON."""
     run = subprocess.run(

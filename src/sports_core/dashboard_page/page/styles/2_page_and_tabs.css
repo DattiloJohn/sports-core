@@ -5,7 +5,7 @@ a { color: var(--accent); }
 input { accent-color: var(--accent); }
 ::placeholder { color: var(--muted); opacity: 1; }
 html, body { margin: 0; }
-html { background: var(--surface); }   /* every theme: the page is the color of its cards; on <html>, not <body> */
+html { background: var(--page, var(--surface)); }   /* the color of the cards, unless the theme names one for the page; on <html>, not <body> */
 body {
   color: var(--ink); font: calc(14px * var(--text-scale))/1.5 var(--body);
   /* 5% of the window stays empty on each side; everything between stretches. */
